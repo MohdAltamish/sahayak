@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 
 import Onboarding from './screens/Onboarding';
 import Icon from './components/Icon';
@@ -90,27 +91,30 @@ export default function App() {
 
   // -------------------- Main app --------------------
   return (
-    <Routes>
-      <Route path="/welcome" element={<Onboarding onDone={() => navigate('/', { replace: true })} />} />
-      <Route element={<Layout />}>
-        <Route path="/" element={<VoiceHome />} />
-        <Route path="/visits" element={<VisitsToday />} />
-        <Route path="/plan" element={<Today />} />
-        <Route path="/record" element={<RecordVisit />} />
-        <Route path="/review" element={<ReviewVisit />} />
-        <Route path="/people" element={<People />} />
-        <Route path="/person/:id" element={<PersonDetail />} />
-        <Route path="/ask" element={<Ask />} />
-        <Route path="/report" element={<Report />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/supervisor" element={<Supervisor />} />
+    <>
+      <Routes>
+        <Route path="/welcome" element={<Onboarding onDone={() => navigate('/', { replace: true })} />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<VoiceHome />} />
+          <Route path="/visits" element={<VisitsToday />} />
+          <Route path="/plan" element={<Today />} />
+          <Route path="/record" element={<RecordVisit />} />
+          <Route path="/review" element={<ReviewVisit />} />
+          <Route path="/people" element={<People />} />
+          <Route path="/person/:id" element={<PersonDetail />} />
+          <Route path="/ask" element={<Ask />} />
+          <Route path="/report" element={<Report />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/supervisor" element={<Supervisor />} />
 
-        {/* Redirect unknown paths to Home */}
-        <Route
-          path="*"
-          element={<Navigate to="/" replace state={{ from: location.pathname }} />}
-        />
-      </Route>
-    </Routes>
+          {/* Redirect unknown paths to Home */}
+          <Route
+            path="*"
+            element={<Navigate to="/" replace state={{ from: location.pathname }} />}
+          />
+        </Route>
+      </Routes>
+      <SpeedInsights />
+    </>
   );
 }
