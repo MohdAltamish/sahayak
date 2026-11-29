@@ -1,0 +1,310 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ */
+/*  Self-hosted Sen & DM Mono fonts (no CDN requests)                  */
+/* ------------------------------------------------------------------ */
+@font-face {
+  font-family: 'Sen';
+  src: url('/fonts/sen-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Sen';
+  src: url('/fonts/sen-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Sen';
+  src: url('/fonts/sen-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Sen';
+  src: url('/fonts/sen-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/fonts/dm-mono-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------------ */
+/*  CareClose Light & Dark theme tokens                                */
+/* ------------------------------------------------------------------ */
+:root {
+  --color-alabaster: 246 244 240;
+  --color-ink: 29 28 27;
+  --color-muted: 72 70 69;
+  --color-sand: 216 209 175;
+  --color-sky: 195 228 238;
+  --color-pink: 246 208 239;
+  --color-lavender: 193 200 255;
+  --color-field: 254 252 248;
+  --color-container: 242 240 236;
+  --color-surface-variant: 228 226 222;
+  --color-outline: 119 119 116;
+  --color-outline-variant: 200 198 195;
+  --color-warn-fill: 251 227 184;
+  --color-watch: 138 83 0;
+  --color-safe: 46 125 50;
+  --color-danger: 186 26 26;
+  --color-danger-ink: 186 26 26;
+  --color-tertiary: 60 67 114;
+  --hairline: rgba(29, 28, 27, 0.1);
+}
+
+html.dark {
+  --color-alabaster: 27 28 26;
+  --color-ink: 246 244 240;
+  --color-muted: 200 198 195;
+  --color-sand: 75 71 46;
+  --color-sky: 20 53 60;
+  --color-pink: 75 38 67;
+  --color-lavender: 37 45 90;
+  --color-field: 37 36 34;
+  --color-container: 49 48 47;
+  --color-surface-variant: 48 49 46;
+  --color-outline: 145 145 141;
+  --color-outline-variant: 71 71 68;
+  --color-warn-fill: 74 49 8;
+  --color-watch: 246 196 98;
+  --color-safe: 102 187 106;
+  --color-danger: 186 26 26;
+  --color-danger-ink: 255 180 171;
+  --color-tertiary: 193 200 255;
+  --hairline: rgba(242, 240, 236, 0.12);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Global CareClose + Sahayak styles                                  */
+/* ------------------------------------------------------------------ */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: rgb(var(--color-alabaster));
+  color: rgb(var(--color-ink));
+  font-family: 'Sen', system-ui, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+    'Noto Sans Telugu', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[lang='ta'] body {
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+/* Visible focus ring: 3px primary ink, 2px offset */
+*:focus-visible {
+  outline: 3px solid rgb(var(--color-ink));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.focus-on-dark:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px #1d1c1b;
+}
+
+/* Dark theme harmonization for secondary subpages */
+html.dark .bg-white:not(.keep-light-surface) {
+  background-color: rgb(var(--color-field)) !important;
+  color: rgb(var(--color-ink));
+}
+html.dark .bg-gray-50 {
+  background-color: rgb(var(--color-container)) !important;
+}
+html.dark .text-gray-900,
+html.dark .text-gray-800 {
+  color: rgb(var(--color-ink)) !important;
+}
+html.dark .text-gray-700,
+html.dark .text-gray-600,
+html.dark .text-gray-500,
+html.dark .text-gray-400 {
+  color: rgb(var(--color-muted)) !important;
+}
+html.dark .border-gray-200,
+html.dark .border-gray-300 {
+  border-color: rgb(var(--color-outline-variant)) !important;
+}
+
+/* All interactive elements at least 48px tall; voice screen elements 56px */
+button,
+a,
+select,
+input[type='text'],
+input[type='number'],
+textarea {
+  min-height: 48px;
+}
+
+/* CareClose typography roles */
+.t-display {
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.t-headline {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.t-headline-md {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.t-title {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+}
+
+.t-title-md {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
+.t-body {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.t-body-md {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.t-label {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.t-mono {
+  font-family: 'DM Mono', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.hairline-divider {
+  border-color: var(--hairline);
+}
+
+/* Listening pulse & 2s silence bar */
+@keyframes sahayak-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+.animate-sahayak-pulse {
+  animation: sahayak-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+@keyframes sahayak-silence-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-silence-bar {
+  transform-origin: left center;
+  animation: sahayak-silence-fill 2s linear forwards;
+}
+
+@keyframes sahayak-sheet-enter {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-sheet-enter {
+  animation: sahayak-sheet-enter 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Remove number input arrows for cleaner mobile UI */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .motion-hide-reduced {
+    display: none !important;
+  }
+}
+
+/* Print styles for the monthly report */
+@media print {
+  body {
+    background: white;
+  }
+  nav,
+  button {
+    display: none !important;
+  }
+}
