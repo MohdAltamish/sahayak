@@ -3,11 +3,13 @@ import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '../components/AppHeader';
 import { Button, Card, Notice } from '../components/ui';
-import { all, subscribeDb, type Immunisation, type Referral, type Visit } from '../db';
+import { all, subscribeDb, type Immunisation, type Person, type Referral, type Visit } from '../db';
 import { computeStats } from '../planner/planner';
+import { buildAnmolRchCsv } from '../report/anmolExport';
 import { VISIT_TYPE_LABELS, type VisitType } from '../rules/vocabulary';
 import { useAuth } from '../store/firebaseAuth';
 import { useSyncState } from '../store/syncQueue';
+import { listVoiceVisits, type VoiceVisit } from '../store/voiceVisits';
 import { useTheme } from '../theme/tokens';
 import { todayIso } from '../visits/review';
 import { buildReportText, isoDaysAgo, summariseVisits } from '../visits/selectors';
@@ -31,17 +33,23 @@ export default function ReportScreen() {
   const sync = useSyncState();
   const auth = useAuth();
   const [period, setPeriod] = useState<Period>('week');
+  const [persons, setPersons] = useState<Person[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [voiceVisits, setVoiceVisits] = useState<VoiceVisit[]>([]);
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [immunisations, setImmunisations] = useState<Immunisation[]>([]);
 
   const load = useCallback(async () => {
-    const [v, r, i] = await Promise.all([
+    const [p, v, vv, r, i] = await Promise.all([
+      all<Person>('persons'),
       all<Visit>('visits'),
+      listVoiceVisits(),
       all<Referral>('referrals'),
       all<Immunisation>('immunisations'),
     ]);
+    setPersons(p);
     setVisits(v);
+    setVoiceVisits(vv);
     setReferrals(r);
     setImmunisations(i);
   }, []);
@@ -68,6 +76,23 @@ export default function ReportScreen() {
       ashaName: auth.status === 'signed_in' ? auth.user?.displayName : undefined,
     });
     await Share.share({ message: text });
+  };
+
+  const exportAnmolCsv = async () => {
+    const since = sinceFor(period, now);
+    const periodVisits = visits.filter((v) => v.date >= since);
+    const periodVoice = voiceVisits.filter((vv) => vv.created_at.slice(0, 10) >= since);
+    const csv = buildAnmolRchCsv({
+      persons,
+      visits: periodVisits,
+      voiceVisits: periodVoice,
+      referrals,
+      ashaName: auth.status === 'signed_in' ? auth.user?.displayName : undefined,
+    });
+    await Share.share({
+      title: `sahayak-anmol-rch-${todayIso(now)}.csv`,
+      message: csv,
+    });
   };
 
   return (
@@ -132,9 +157,14 @@ export default function ReportScreen() {
             : 'All voice visits are synced.'}
         </Notice>
 
-        <Button icon="share" onPress={() => void share()}>
-          Share report
-        </Button>
+        <View style={styles.btnCol}>
+          <Button icon="clipboard" onPress={() => void exportAnmolCsv()}>
+            Export ANMOL / RCH CSV
+          </Button>
+          <Button variant="outline" icon="share" onPress={() => void share()}>
+            Share text report
+          </Button>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -177,4 +207,5 @@ const styles = StyleSheet.create({
   body: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   rowValue: { fontSize: 15, fontWeight: '700' },
+  btnCol: { gap: 10 },
 });

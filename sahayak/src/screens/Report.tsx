@@ -22,10 +22,14 @@ import { useNavigate } from 'react-router-dom';
 
 import {
   all,
-  type Visit,
-  type Referral,
+  getSettings,
   type Immunisation,
+  type Person,
+  type Referral,
+  type Visit,
 } from '../db';
+import { buildAnmolRchCsv } from '../report/anmolExport';
+import { listVoiceVisits, type VoiceVisit } from '../store/voiceVisits';
 import AppHeader from '../components/AppHeader';
 import Icon from '../components/Icon';
 import { Button } from '../ui/Button';
@@ -55,22 +59,31 @@ const INCENTIVES = [
 export default function Report() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [persons, setPersons] = useState<Person[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [voiceVisits, setVoiceVisits] = useState<VoiceVisit[]>([]);
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [immunisations, setImmunisations] = useState<Immunisation[]>([]);
+  const [ashaMeta, setAshaMeta] = useState<{ ashaName?: string; village?: string }>({});
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [v, r, i] = await Promise.all([
+      const [p, v, vv, r, i, settings] = await Promise.all([
+        all<Person>('persons'),
         all<Visit>('visits'),
+        listVoiceVisits(),
         all<Referral>('referrals'),
         all<Immunisation>('immunisations'),
+        getSettings(),
       ]);
+      setPersons(p);
       setVisits(v);
+      setVoiceVisits(vv);
       setReferrals(r);
       setImmunisations(i);
+      setAshaMeta({ ashaName: settings?.asha_name, village: settings?.village });
     } finally {
       setLoading(false);
     }
@@ -144,20 +157,19 @@ export default function Report() {
 
   // -------------------- Export helpers --------------------
   const exportCsv = () => {
-    const rows: string[][] = [
-      ['id', 'date', 'type', 'alert_level', 'person_id'],
-    ];
-    for (const v of monthVisits) {
-      rows.push([v.id, v.date, v.type, v.alert_level, v.person_id]);
-    }
-    const csv = rows
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
+    const csv = buildAnmolRchCsv({
+      persons,
+      visits: monthVisits,
+      voiceVisits,
+      referrals,
+      village: ashaMeta.village,
+      ashaName: ashaMeta.ashaName,
+    });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `asha-voice-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `sahayak-anmol-rch-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -271,7 +283,7 @@ export default function Report() {
         {/* Export buttons */}
         <div className="grid grid-cols-2 gap-2.5">
           <Button variant="primary" size="md" icon="download" onClick={exportCsv}>
-            {t('report_export_csv')}
+            Export ANMOL CSV
           </Button>
           <Button variant="outline" size="md" icon="fileText" onClick={printPdf}>
             {t('report_print')}

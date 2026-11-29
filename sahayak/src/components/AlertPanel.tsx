@@ -18,10 +18,13 @@ import { useTranslation } from 'react-i18next';
 import type { Result } from '../rules/engine';
 import { levelColour, levelTitle } from '../rules/engine';
 import type { Lang } from '../rules/dangerSigns';
+import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
 
 type Props = {
   result: Result;
   lang: Lang;
+  patientName?: string;
+  bp?: string;
   /** Called when the ASHA taps "Create referral slip". */
   onReferral?: () => void;
   /** Optional PHC phone number; if absent, "Call PHC" is hidden. */
@@ -33,6 +36,8 @@ type Props = {
 export default function AlertPanel({
   result,
   lang,
+  patientName = 'Patient',
+  bp,
   onReferral,
   phcPhone,
   ambulancePhone = '108',
@@ -40,6 +45,11 @@ export default function AlertPanel({
   const { t } = useTranslation();
   const colours = levelColour(result.level);
   const title = levelTitle(result.level, lang);
+  const anmSlip = buildAnmAlertSlip({
+    patientName,
+    reasons: result.triggers.map((tr) => tr.label[lang] || tr.label.en),
+    bp,
+  });
 
   const hintKey =
     result.level === 'red'
@@ -120,6 +130,22 @@ export default function AlertPanel({
               {t('create_referral')}
             </button>
           )}
+
+          <a
+            href={buildAnmWhatsAppUrl(anmSlip, phcPhone)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-3 rounded-xl border-2 border-primary text-primary font-semibold active:scale-95 transition-transform inline-flex items-center gap-2"
+          >
+            <span>Alert ANM (WhatsApp)</span>
+          </a>
+
+          <a
+            href={buildAnmSmsUrl(anmSlip, phcPhone)}
+            className="px-4 py-3 rounded-xl border-2 border-primary text-primary font-semibold active:scale-95 transition-transform inline-flex items-center gap-2"
+          >
+            <span>Alert ANM (SMS)</span>
+          </a>
         </div>
       )}
 

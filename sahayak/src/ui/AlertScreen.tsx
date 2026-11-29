@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { put, uid, type Referral } from '../db';
 import type { Result } from '../rules/engine';
+import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
 import { toUiLang, type VoiceLang } from '../voice/langs';
 import { SPOKEN_LINES } from '../voice/lines';
+import { notifyInAppAlertChanged } from '../components/InAppAlertBanner';
 import Icon from '../components/Icon';
 import { Button } from './Button';
 
@@ -36,6 +38,11 @@ export function AlertScreen({
   const redTriggers = result.triggers.filter((t) => t.level === 'red');
   const displayName = patientName.trim() || 'patient';
   const spokenWarning = SPOKEN_LINES[lang].danger;
+  const anmSlip = buildAnmAlertSlip({
+    patientName: displayName,
+    reasons: redTriggers.map((t) => t.label[uiLang] || t.label.en),
+    symptomsSummary,
+  });
 
   const handleCreateReferral = async () => {
     if (referralSaved) return;
@@ -49,6 +56,7 @@ export function AlertScreen({
       history: [{ at: Date.now(), status: 'Pending' }],
     };
     await put('referrals', referral);
+    notifyInAppAlertChanged();
     setReferralSaved(true);
   };
 
@@ -115,6 +123,25 @@ export function AlertScreen({
           <span>Call 108</span>
         </a>
 
+        <div className="grid grid-cols-2 gap-2.5">
+          <a
+            href={buildAnmWhatsAppUrl(anmSlip)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[54px] rounded-md border-[1.5px] border-white text-white px-4 inline-flex items-center justify-center gap-2 text-[14px] font-semibold hover:bg-white/10 transition-colors"
+          >
+            <Icon name="chat" size={18} />
+            <span>Alert ANM (WhatsApp)</span>
+          </a>
+          <a
+            href={buildAnmSmsUrl(anmSlip)}
+            className="min-h-[54px] rounded-md border-[1.5px] border-white text-white px-4 inline-flex items-center justify-center gap-2 text-[14px] font-semibold hover:bg-white/10 transition-colors"
+          >
+            <Icon name="send" size={18} />
+            <span>Alert ANM (SMS)</span>
+          </a>
+        </div>
+
         <Button
           variant="whiteOutline"
           size="lg"
@@ -123,7 +150,7 @@ export function AlertScreen({
           disabled={referralSaved}
           onClick={() => void handleCreateReferral()}
         >
-          {referralSaved ? 'Referral slip saved' : 'Create referral'}
+          {referralSaved ? 'In-app ANM alert & referral saved' : 'Send in-app ANM alert & referral'}
         </Button>
 
         <p className="text-[13px] leading-[18px] text-white/90 text-center pt-1">

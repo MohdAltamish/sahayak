@@ -8,6 +8,7 @@ import { useTheme } from '../theme/tokens';
 import { ALL_VOICE_LANGS, type VoiceLang } from '../voice/langs';
 import { AppIcon } from './AppIcon';
 import { AuthSheet } from './AuthSheet';
+import { InAppAlertBanner } from './InAppAlertBanner';
 import { BottomModal, getInitials, StatusPill } from './ui';
 
 export function AppHeader({ title = 'Sahayak', showBack = false }: { title?: string; showBack?: boolean }) {
@@ -108,6 +109,8 @@ export function AppHeader({ title = 'Sahayak', showBack = false }: { title?: str
           </Pressable>
         </View>
       </View>
+
+      {!showBack ? <InAppAlertBanner /> : null}
 
       <AuthSheet visible={authOpen} onClose={() => setAuthOpen(false)} />
 

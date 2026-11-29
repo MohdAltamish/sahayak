@@ -11,6 +11,7 @@ import { getInitials } from '../ui/Initials';
 import { StatusPill } from '../ui/StatusPill';
 import AuthSheet from './AuthSheet';
 import Icon from './Icon';
+import InAppAlertBanner from './InAppAlertBanner';
 
 const STORAGE_KEY = 'sahayak_voice_lang';
 
@@ -182,6 +183,8 @@ export default function AppHeader({ lang: propLang, onSelectLang }: Props) {
           </button>
         </div>
       </header>
+
+      <InAppAlertBanner />
 
       <AuthSheet open={authSheetOpen} onClose={() => setAuthSheetOpen(false)} />
 

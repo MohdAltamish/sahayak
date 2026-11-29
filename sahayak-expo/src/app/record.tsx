@@ -18,6 +18,7 @@ import { AppIcon } from '../components/AppIcon';
 import { Button, Card, Initials, Notice, StatusPill } from '../components/ui';
 import { all, type Person } from '../db';
 import { SYMPTOM_LABELS, VISIT_TYPES, VISIT_TYPE_LABELS, type Symptom, type VisitType } from '../rules/vocabulary';
+import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
 import { speak, stopSpeaking } from '../speech/SpeechOutput';
 import { useVoiceLang } from '../store/language';
 import { useTheme } from '../theme/tokens';
@@ -323,6 +324,46 @@ export default function RecordScreen() {
                 <Button variant="danger" icon="phone" onPress={() => void Linking.openURL('tel:108')}>
                   Call 108
                 </Button>
+                <View style={styles.row}>
+                  <View style={styles.flex1}>
+                    <Button
+                      variant="outline"
+                      icon="message"
+                      onPress={() => {
+                        const slip = buildAnmAlertSlip({
+                          patientName: extraction.patient_name || 'Patient',
+                          reasons: safety.triggers.map((tr) => tr.label[uiLang] || tr.label.en),
+                          bp:
+                            extraction.vitals.bp_systolic != null
+                              ? `${extraction.vitals.bp_systolic}/${extraction.vitals.bp_diastolic ?? '?'}`
+                              : undefined,
+                        });
+                        void Linking.openURL(buildAnmWhatsAppUrl(slip, selectedPerson?.phone));
+                      }}
+                    >
+                      Alert ANM (WhatsApp)
+                    </Button>
+                  </View>
+                  <View style={styles.flex1}>
+                    <Button
+                      variant="outline"
+                      icon="send"
+                      onPress={() => {
+                        const slip = buildAnmAlertSlip({
+                          patientName: extraction.patient_name || 'Patient',
+                          reasons: safety.triggers.map((tr) => tr.label[uiLang] || tr.label.en),
+                          bp:
+                            extraction.vitals.bp_systolic != null
+                              ? `${extraction.vitals.bp_systolic}/${extraction.vitals.bp_diastolic ?? '?'}`
+                              : undefined,
+                        });
+                        void Linking.openURL(buildAnmSmsUrl(slip, selectedPerson?.phone));
+                      }}
+                    >
+                      Alert ANM (SMS)
+                    </Button>
+                  </View>
+                </View>
               </>
             ) : null}
             <Text style={[styles.small, { color: palette.muted }]}>

@@ -18,6 +18,7 @@ import { Button, Card, Notice, StatusPill } from '../../components/ui';
 import { all, subscribeDb, type Person } from '../../db';
 import { DEMO_TRANSCRIPTS } from '../../demo/demoTranscripts';
 import { SYMPTOM_LABELS, VISIT_TYPES, type Symptom, type VisitType } from '../../rules/vocabulary';
+import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../../safety/anmAlert';
 import { speak, stopSpeaking } from '../../speech/SpeechOutput';
 import { appendTranscript } from '../../speech/audioClip';
 import { useVoiceRecorder } from '../../speech/useVoiceRecorder';
@@ -311,6 +312,40 @@ export default function SpeakScreen() {
                   <AppIcon name="phone" size={16} color={palette.danger} />
                   <Text style={[styles.callText, { color: palette.danger }]}>Call 108 Ambulance</Text>
                 </Pressable>
+                <View style={styles.anmRow}>
+                  <Pressable
+                    onPress={() => {
+                      const slip = buildAnmAlertSlip({
+                        patientName: editName.trim() || 'Patient',
+                        reasons: reviewData.safety.triggers.map((tr) => tr.label[uiLang] || tr.label.en),
+                        bp:
+                          reviewData.extraction.vitals.bp_systolic != null
+                            ? `${reviewData.extraction.vitals.bp_systolic}/${reviewData.extraction.vitals.bp_diastolic ?? '?'}`
+                            : undefined,
+                      });
+                      void Linking.openURL(buildAnmWhatsAppUrl(slip));
+                    }}
+                    style={[styles.anmBtn, { borderColor: palette.white }]}
+                  >
+                    <Text style={[styles.anmBtnText, { color: palette.white }]}>Alert ANM (WhatsApp)</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      const slip = buildAnmAlertSlip({
+                        patientName: editName.trim() || 'Patient',
+                        reasons: reviewData.safety.triggers.map((tr) => tr.label[uiLang] || tr.label.en),
+                        bp:
+                          reviewData.extraction.vitals.bp_systolic != null
+                            ? `${reviewData.extraction.vitals.bp_systolic}/${reviewData.extraction.vitals.bp_diastolic ?? '?'}`
+                            : undefined,
+                      });
+                      void Linking.openURL(buildAnmSmsUrl(slip));
+                    }}
+                    style={[styles.anmBtn, { borderColor: palette.white }]}
+                  >
+                    <Text style={[styles.anmBtnText, { color: palette.white }]}>Alert ANM (SMS)</Text>
+                  </Pressable>
+                </View>
               </View>
             ) : null}
 
@@ -490,6 +525,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   callText: { fontSize: 14, fontWeight: '800' },
+  anmRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  anmBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  anmBtnText: { fontSize: 12, fontWeight: '700' },
   reviewFields: { gap: 8, marginBottom: 4 },
   fieldCaption: { fontSize: 12, fontWeight: '600', marginTop: 4 },
   smallInput: {
