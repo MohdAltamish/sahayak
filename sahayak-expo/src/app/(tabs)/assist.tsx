@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -23,6 +24,7 @@ import { useVoiceRecorder } from '../../speech/useVoiceRecorder';
 import { useVoiceLang } from '../../store/language';
 import { listTodayVoiceVisits } from '../../store/voiceVisits';
 import { useTheme } from '../../theme/tokens';
+import { ALL_VOICE_LANGS, type VoiceLang } from '../../voice/langs';
 
 type ChatMessage = {
   id: string;
@@ -33,16 +35,23 @@ type ChatMessage = {
 
 export default function AssistScreen() {
   const { palette } = useTheme();
-  const { voiceLang } = useVoiceLang();
+  const { voiceLang, setVoiceLang } = useVoiceLang();
   const strings = ASSIST_STRINGS[voiceLang] ?? ASSIST_STRINGS.en;
 
-  const [mode, setMode] = useState<'chat' | 'transcribe'>('chat');
+  const [mode, setMode] = useState<'chat' | 'live' | 'transcribe'>('chat');
   const [speed, setSpeed] = useState<'general' | 'fast'>('general');
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     { id: 'welcome', role: 'assistant', text: strings.welcome },
   ]);
   const [query, setQuery] = useState('');
   const [sending, setSending] = useState(false);
+
+  // Live Voice state
+  const [liveTurns, setLiveTurns] = useState<ChatMessage[]>([]);
+  const [liveInput, setLiveInput] = useState('');
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveNote, setLiveNote] = useState<string | null>(null);
+  const liveRecorder = useVoiceRecorder();
 
   const [knownNames, setKnownNames] = useState<string[]>([]);
   const [todaySummary, setTodaySummary] = useState({
@@ -114,6 +123,66 @@ export default function AssistScreen() {
     }
   };
 
+  const runLiveTurn = async (spokenText: string) => {
+    const clean = spokenText.trim();
+    if (!clean) return;
+    const history: AskHistoryItem[] = liveTurns.slice(-4).map((m) => ({
+      role: m.role,
+      content: m.text,
+    }));
+    setLiveTurns((prev) => [...prev, { id: uid(), role: 'user', text: clean }]);
+    setLiveBusy(true);
+    try {
+      const res = await askDidi({
+        question: clean,
+        language: voiceLang,
+        speed: 'fast',
+        history,
+        visitContext: todaySummary,
+        knownNames,
+      });
+      setLiveTurns((prev) => [
+        ...prev,
+        { id: uid(), role: 'assistant', text: res.answer, sources: res.sources },
+      ]);
+      await speak(res.answer, voiceLang);
+    } finally {
+      setLiveBusy(false);
+    }
+  };
+
+  const toggleLiveVoice = async () => {
+    setLiveNote(null);
+    if (liveRecorder.recording) {
+      setLiveBusy(true);
+      try {
+        const stopped = await liveRecorder.stop();
+        if (!stopped.ok) {
+          setLiveNote(stopped.error);
+          return;
+        }
+        const res = await transcribeAudioClip({
+          audioBase64: stopped.clip.base64,
+          mime: stopped.clip.mime,
+          language: voiceLang,
+        });
+        if (!res.ok || !res.text?.trim()) {
+          setLiveNote(res.error || 'Could not transcribe voice turn. Type below to talk.');
+          return;
+        }
+        await runLiveTurn(res.text);
+      } finally {
+        setLiveBusy(false);
+      }
+      return;
+    }
+    stopSpeaking();
+    const started = await liveRecorder.start();
+    if (!started.ok) {
+      setLiveNote(started.error ?? 'Microphone unavailable. Type below to talk.');
+    }
+  };
+
   const toggleAudioRecord = async () => {
     setTranscribeNote(null);
     if (recording) {
@@ -153,8 +222,9 @@ export default function AssistScreen() {
         <View style={styles.headerBlock}>
           <Text style={[styles.title, { color: palette.ink }]}>Sahayak Assist</Text>
           <View style={[styles.modeTrack, { backgroundColor: palette.container }]}>
-            {(['chat', 'transcribe'] as const).map((k) => {
+            {(['chat', 'live', 'transcribe'] as const).map((k) => {
               const active = mode === k;
+              const label = k === 'chat' ? 'Chat' : k === 'live' ? 'Live Voice' : 'Transcribe';
               return (
                 <Pressable
                   key={k}
@@ -170,12 +240,32 @@ export default function AssistScreen() {
                       { color: active ? palette.alabaster : palette.ink },
                     ]}
                   >
-                    {k === 'chat' ? 'Chat (Q&A)' : 'Transcribe'}
+                    {label}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.langBar}>
+            {ALL_VOICE_LANGS.map((l) => {
+              const active = voiceLang === l.code;
+              return (
+                <Pressable
+                  key={l.code}
+                  onPress={() => setVoiceLang(l.code as VoiceLang)}
+                  style={[
+                    styles.langPill,
+                    {
+                      backgroundColor: active ? palette.sand : palette.container,
+                      borderColor: active ? palette.ink : palette.hairline,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.langPillText, { color: palette.ink }]}>{l.native}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
 
         {mode === 'chat' ? (
@@ -311,6 +401,107 @@ export default function AssistScreen() {
               </Pressable>
             </View>
           </View>
+        ) : mode === 'live' ? (
+          <View style={styles.flex1}>
+            <View style={styles.liveWrap}>
+              {liveNote ? <Notice tone="warn" icon="alert">{liveNote}</Notice> : null}
+              <Card variant="lavender" style={styles.liveHero}>
+                <Pressable
+                  onPress={() => void toggleLiveVoice()}
+                  disabled={liveBusy}
+                  style={[
+                    styles.liveOrb,
+                    { backgroundColor: liveRecorder.recording ? palette.danger : palette.ink },
+                  ]}
+                >
+                  <AppIcon
+                    name={liveRecorder.recording ? 'stop' : 'mic'}
+                    size={28}
+                    color={palette.alabaster}
+                  />
+                </Pressable>
+                <Text style={[styles.liveTitle, { color: palette.ink }]}>
+                  {liveRecorder.recording
+                    ? 'Listening… tap to send'
+                    : liveBusy
+                      ? 'Sahayak is thinking & speaking…'
+                      : strings.liveTitleIdle}
+                </Text>
+                <Text style={[styles.liveSub, { color: palette.muted }]}>
+                  Speak naturally in any regional language — Sahayak answers aloud.
+                </Text>
+              </Card>
+
+              <FlatList
+                data={liveTurns}
+                keyExtractor={(m) => m.id}
+                contentContainerStyle={styles.liveList}
+                renderItem={({ item }) => (
+                  <View
+                    style={[
+                      styles.bubble,
+                      item.role === 'user'
+                        ? [styles.bubbleUser, { backgroundColor: palette.ink }]
+                        : [styles.bubbleBot, { backgroundColor: palette.field, borderColor: palette.hairline }],
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.bubbleText,
+                        { color: item.role === 'user' ? palette.alabaster : palette.ink },
+                      ]}
+                    >
+                      {item.text}
+                    </Text>
+                  </View>
+                )}
+                ListEmptyComponent={
+                  <Text style={[styles.liveEmpty, { color: palette.muted }]}>{strings.liveEmpty}</Text>
+                }
+              />
+            </View>
+
+            <View
+              style={[
+                styles.composer,
+                { backgroundColor: palette.alabaster, borderTopColor: palette.hairline },
+              ]}
+            >
+              <TextInput
+                value={liveInput}
+                onChangeText={setLiveInput}
+                placeholder={strings.livePlaceholder}
+                placeholderTextColor={palette.outline}
+                style={[
+                  styles.composerInput,
+                  {
+                    backgroundColor: palette.field,
+                    borderColor: palette.outlineVariant,
+                    color: palette.ink,
+                  },
+                ]}
+              />
+              <Pressable
+                onPress={() => {
+                  const txt = liveInput.trim();
+                  if (!txt || liveBusy) return;
+                  setLiveInput('');
+                  void runLiveTurn(txt);
+                }}
+                disabled={liveBusy || !liveInput.trim()}
+                style={[
+                  styles.sendBtn,
+                  { backgroundColor: liveInput.trim() ? palette.ink : palette.container },
+                ]}
+              >
+                <AppIcon
+                  name="send"
+                  size={18}
+                  color={liveInput.trim() ? palette.alabaster : palette.muted}
+                />
+              </Pressable>
+            </View>
+          </View>
         ) : (
           <View style={styles.transcribeWrap}>
             {transcribeNote ? <Notice tone="warn" icon="alert">{transcribeNote}</Notice> : null}
@@ -391,6 +582,27 @@ const styles = StyleSheet.create({
   modeTrack: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
   modeBtn: { flex: 1, height: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   modeText: { fontSize: 13, fontWeight: '700' },
+  langBar: { gap: 6, paddingVertical: 2 },
+  langPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  langPillText: { fontSize: 12, fontWeight: '700' },
+  liveWrap: { flex: 1, paddingHorizontal: 16, paddingTop: 10, gap: 12 },
+  liveHero: { alignItems: 'center', paddingVertical: 18, gap: 8 },
+  liveOrb: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  liveTitle: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  liveSub: { fontSize: 12, textAlign: 'center', lineHeight: 17 },
+  liveList: { gap: 8, paddingBottom: 14 },
+  liveEmpty: { fontSize: 13, textAlign: 'center', marginTop: 12 },
   chatToolbar: {
     flexDirection: 'row',
     alignItems: 'center',

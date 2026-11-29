@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../store/firebaseAuth';
 import { useVoiceLang } from '../store/language';
@@ -69,10 +69,17 @@ export function AppHeader({ title = 'Sahayak', showBack = false }: { title?: str
           )}
         </View>
 
-        {/* Centre: Brand title */}
-        <Text style={[styles.brand, { color: palette.ink }]} numberOfLines={1}>
-          {title}
-        </Text>
+        {/* Centre: Brand logo + title */}
+        <View style={styles.brandWrap}>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.brandLogo}
+            accessibilityIgnoresInvertColors
+          />
+          <Text style={[styles.brand, { color: palette.ink }]} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
 
         {/* Right: Sync · Lang · Theme */}
         <View style={styles.sideRight}>
@@ -159,6 +166,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 6,
+  },
+  brandWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  brandLogo: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
   },
   brand: {
     fontSize: 16,

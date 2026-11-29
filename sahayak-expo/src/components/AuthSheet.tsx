@@ -115,6 +115,17 @@ export function AuthSheet({
         </View>
       ) : (
         <View style={styles.stack}>
+          {auth.status === 'loading' ? (
+            <Notice tone="lavender" icon="info">
+              Connecting to sign-in service…
+            </Notice>
+          ) : null}
+          {auth.status === 'unconfigured' ? (
+            <Notice tone="warn" icon="alert">
+              {auth.error ||
+                'Sign-in is not set up on this build. Add EXPO_PUBLIC_FIREBASE_* to .env.local or configure your Sahayak server.'}
+            </Notice>
+          ) : null}
           {errorMsg ? <Notice tone="warn" icon="alert">{errorMsg}</Notice> : null}
           {infoMsg ? <Notice tone="lavender" icon="info">{infoMsg}</Notice> : null}
 
