@@ -165,9 +165,10 @@ export default function Ask() {
 
           {caps.loaded && !caps.llm && (
             <Notice tone="lavender" icon="info">
-              Set <code className="t-mono">GEMINI_API_KEY</code> or{' '}
-              <code className="t-mono">LLM_API_KEY</code> on the server to activate live LLM Chat
-              and Cloud Audio Transcription. Regional offline guidance &amp; browser voice work now.
+              Live LLM Chat is inactive — Sahayak is answering locally from all 9 offline ASHA
+              knowledge guides (ANC, Postnatal, Newborn/HBNC, Child, Immunisation, Anaemia,
+              Infections, JSY/108 &amp; Family Planning). Add <code className="t-mono">GEMINI_API_KEY</code>{' '}
+              or <code className="t-mono">LLM_API_KEY</code> anytime for AI phrasing.
             </Notice>
           )}
         </header>

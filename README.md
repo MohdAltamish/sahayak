@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" alt="Sahayak logo" width="120" />
+</p>
+
 # Sahayak
 
 **Speak the visit. Skip the paperwork.**
@@ -60,11 +64,11 @@ Sahayak starts and shows its main screen with **no `.env` file and no API keys**
 
 ### Docker (one command)
 
-The Docker files live in the `sahayak/` app folder, not the repository root.
+Run directly from the repository root (or inside `sahayak/`):
 
 ```bash
 git clone https://github.com/MohdAltamish/sahayak.git
-cd sahayak/sahayak
+cd sahayak
 docker compose up --build
 ```
 
@@ -194,10 +198,10 @@ Rules that never bend:
 - Mock sync to `/api/sync` with a **Waiting for network** or **Synced** badge.
 
 **Seamless CareClose workflow & tools**
-- Unified 3-column header across every route: left **Sign-in / Profile** pill (optional Firebase Auth with Google redirect fallback & Email), centered **Sahayak** logo + brand mark, right **Sync** pill · **Language switcher** (`hi`, `mr`, `ta`, `te`, `en`) · **Theme toggle** (Light / Dark / System).
+- Unified 3-column header across every route: left **Sign-in / Profile** pill (optional Firebase Auth with Google & Email), centered **Sahayak** logo + brand mark, right **Sync** pill · **Language switcher** (`hi`, `mr`, `ta`, `te`, `en`) · **Theme toggle** (Light / Dark / System).
 - 5-tab navigation (**Speak**, **Visits**, **Assist**, **People**, **Settings**) plus stacked bottom-right quick bubbles for **AI Assist** and **Voice Record**.
-- Tools integrated cleanly where ASHAs work: **Visits** toggles between `Logged today` and `Due next` (priority planner), **People** links directly to the **Follow-ups** referral register, and **Settings** houses **Monthly report** export and data controls.
-- **Sahayak Assist (`/ask`)**: 3 modes — **Chat** (`General` / `Fast` with curated knowledge citations and `Speak` read-aloud, refusing dose/prescription queries), **Live Voice**, and **Transcribe** — with curated regional offline fallbacks in all 5 languages.
+- Tools integrated cleanly where ASHAs work: **Visits** toggles between `Logged today` and `Due next` (priority planner), **People** links directly to the **Follow-ups** referral register, **Supervisor** / **In-app alert banner** supports 1-tap ANM escalation for red flags, and **Settings** houses **Monthly report** & **ANMOL / RCH CSV export** and data controls.
+- **Sahayak Assist (`/ask`)**: 3 modes — **Chat** (`General` / `Fast` with 9-doc curated MoHFW/NHM knowledge citations and `Speak` read-aloud, refusing dose/prescription queries), **Live Voice**, and **Transcribe** — with curated regional offline fallbacks in all 5 languages.
 
 **Platform**
 - Installable PWA with an offline app shell (custom Sahayak logo, favicons, and `192×192` / `512×512` icons). The `/api/*` routes are never cached.
@@ -310,14 +314,14 @@ All routes are in `sahayak/api/` and served at `/api/<name>`. Responses never co
 
 ```bash
 cd sahayak/sahayak
-npm test            # vitest run (19 files, 113 tests)
+npm test            # vitest run (21 files, 119 tests)
 npm run eval        # 30 benchmark transcripts offline danger-sign check
 npm run build       # tsc -b && vite build
 ```
 
-Coverage areas: danger rules (139/89 does not fire, 140/90 fires, missing BP, every group, normal visit), number parser (garbage returns `null`), extractor (name never altered, unmentioned fields stay empty), intent parsing and correction (only one field changes), the voice state machine (an unconfirmed draft never saves), read-back, speech helpers, offline store, sync queue, UI primitives, `/api/ask` dosing refusal and LLM proxy tests, and a `server.mjs` startup test with `SAHAYAK_SKIP_ENV_FILE=1`.
+Coverage areas: danger rules (139/89 does not fire, 140/90 fires, missing BP, every group, normal visit), number parser (garbage returns `null`), extractor (name never altered, unmentioned fields stay empty), intent parsing and correction (only one field changes), the voice state machine (an unconfirmed draft never saves), read-back, speech helpers, offline store, sync queue, ANMOL/RCH export, local knowledge search, UI primitives, `/api/ask` dosing refusal and LLM proxy tests, and a `server.mjs` startup test with `SAHAYAK_SKIP_ENV_FILE=1`.
 
-Last verified run on local macOS: **19 of 19 test files passed (113 of 113 tests)**, **`npm run eval` passed (all 30 benchmark transcripts)**, and **`npm run build` (`tsc -b && vite build`) passed**.
+Last verified run on local macOS: **21 of 21 test files passed (119 of 119 tests)**, **`npm run eval` passed (all 30 benchmark transcripts)**, and **`npm run build` (`tsc -b && vite build`) passed**.
 
 ---
 
@@ -346,9 +350,9 @@ Checked while writing this README:
 |---|---|
 | `tsc -b` (type check) | Passed |
 | `vite build` (production build and PWA) | Passed |
-| Unit & integration tests (`npm test`) | **19 test files, 113 tests passed** |
+| Unit & integration tests (`npm test`) | **21 test files, 119 tests passed** |
 | Safety recall eval (`npm run eval`) | **30 / 30 benchmark transcripts passed** |
-| Expo mobile checks (`sahayak-expo`: `npm run check`) | **16 Jest suites, 115 tests passed; `tsc --noEmit` & `expo lint` 0 errors** |
+| Expo mobile checks (`sahayak-expo`: `npm run check`) | **20 Jest suites, 133 tests passed; `tsc --noEmit` & `expo lint` 0 errors** |
 | Secret scan of tracked files for common key patterns | None found. Only `.env.example` is tracked (`.env.local` is git-ignored) |
 
 **Not verified yet. Please check before you submit:**
@@ -373,7 +377,7 @@ Be clear about provenance. The repository's git history is a **single initial co
   - Extraction: `numberParser.ts`, `healthDictionary.ts`, `voiceExtract.ts`, `inferVisitType.ts`, `mergeLlmExtraction.ts`.
   - Safety: `src/safety/voiceDanger.ts` (fail-safe visit type handling and universal rules) and `api/ask.js` (Vercel `includeFiles: "src/knowledge/**"`, `gemini-3.8-flash` default, `8s` timeout guard, and regional offline fallback).
   - CareClose redesign (`src/ui/*`, Light/Dark theme tokens, unified 3-column `AppHeader`, stacked floating Chat + Voice FABs, integrated **Visits** / **People** / **Settings** workflows, and custom brand logo/icons).
-  - Companion `sahayak-expo/` Expo SDK 58 Android app with SQLite storage, Firebase Email Auth, 3-mode Assist (**Chat**, **Live Voice**, **Transcribe**), and EAS APK build configuration.
+  - Companion `sahayak-expo/` Expo SDK 58 Android & web app with SQLite storage, Firebase Google & Email Auth, 3-mode Assist (**Chat**, **Live Voice**, **Transcribe**) with bundled offline knowledge, 1-tap ANM escalation (`AlertModal` & `InAppAlertBanner`), ANMOL/RCH CSV export, and EAS APK build configuration.
 
 ---
 
@@ -383,8 +387,9 @@ Be clear about provenance. The repository's git history is a **single initial co
 
 Included screens and features:
 - **5 bottom tabs** (**Speak**, **Visits** with `Logged today` / `Due next`, **Assist** with `Chat` / `Live Voice` / `Transcribe` and regional chips, **People**, **Settings**) plus stack routes (`/record`, `/person/[id]`, `/report`, `/supervisor`).
-- **CareClose mobile UI**: 3-column header with brand logo, Firebase Email Auth (`AuthSheet`), Light/Dark/System theme, stacked floating Chat + Voice quick bubbles, and custom padded Android Adaptive Icon (`assets/android-icon-foreground.png`).
+- **CareClose mobile UI**: 3-column header with brand logo, Firebase Google & Email Auth (`AuthSheet`), Light/Dark/System theme, stacked floating Chat + Voice quick bubbles, 1-tap ANM escalation (`AlertModal`), ANMOL/RCH CSV export, and custom padded Android Adaptive Icon (`assets/android-icon-foreground.png`).
 - **EAS Build ready**: `eas.json` defines `development`, `preview` (`.apk`), and `production` (`.aab`) profiles linked to EAS project `b016e518-25f6-4b84-a029-0f523c063c93`.
+- **Android APK download**: [Download Preview APK (expo.dev)](https://expo.dev/artifacts/eas/-QJPHPE2wyc38yDJGAcmU0Fukw1RfKyKDG5nfgYPgnI.apk) · [Expo Build Page](https://expo.dev/accounts/mohd-altamish/projects/sahayak-app/builds/d558f1f2-65f9-4ef2-ae75-d3410677d8fe) · [GitHub Releases](https://github.com/MohdAltamish/sahayak/releases)
 
 ```bash
 cd sahayak-expo
@@ -401,6 +406,8 @@ See [sahayak-expo/README.md](sahayak-expo/README.md) for Expo Go LAN vs Vercel b
 ```
 .
 ├─ README.md, LICENSE, CONTRIBUTING.md, SECURITY.md, THIRD_PARTY_NOTICES.md
+├─ docker-compose.yml         starts the web app on port 3000 from repo root
+├─ .env.example               optional keys, placeholders only
 ├─ .github/                   pull request and bug report templates
 ├─ docs/                      spec, architecture, safety, tickets, testing, pitch, design system
 ├─ sahayak/                   the web app (this is what Docker runs)
@@ -423,8 +430,8 @@ See [sahayak-expo/README.md](sahayak-expo/README.md) for Expo Go LAN vs Vercel b
 │     ├─ screens/             VoiceHome, VisitsToday, People, Ask, Settings, Report, ...
 │     ├─ components/          layout, nav, assist (chat, live voice, transcribe)
 │     ├─ i18n/                en, hi, te UI strings
-│     └─ knowledge/           guideline snippets for Ask
-└─ sahayak-expo/              React Native port (in progress)
+│     └─ knowledge/           9 curated MoHFW/NHM guideline files for Ask
+└─ sahayak-expo/              Expo SDK 58 Android & web companion app (SQLite, Firebase Google/Email Auth)
 ```
 
 ---

@@ -163,4 +163,64 @@ describe('/api/ask chatbot endpoint', () => {
     expect(seenBody.model).toBe('test-model');
     expect(seenBody.messages.some((m) => m.content === 'She delivered 3 days ago')).toBe(true);
   });
+
+  it('falls back to local knowledge files when the LLM API key returns an error (401/429/500)', async () => {
+    const failingLlm = http.createServer((_req, res) => {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'Invalid API key' } }));
+    });
+    await new Promise((res) => failingLlm.listen(0, '127.0.0.1', res));
+    cleanups.push(() => new Promise((res) => failingLlm.close(() => res())));
+    const llmAddr = failingLlm.address();
+
+    process.env.LLM_BASE_URL = `http://127.0.0.1:${llmAddr.port}/v1`;
+    process.env.LLM_API_KEY = 'bad-expired-key';
+    process.env.LLM_MODEL = 'test-model';
+
+    const base = await startTestApp();
+
+    const orsRes = await fetch(`${base}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'How do I mix an ORS packet and when do I throw it away?', language: 'en' }),
+    });
+    expect(orsRes.status).toBe(200);
+    const orsJson = await orsRes.json();
+    expect(orsJson.mode).toBe('offline');
+    expect(orsJson.sources).toContain('child.md');
+    expect(orsJson.answer).toContain('24 hours');
+    expect(orsJson.answer).toContain('refer to the PHC');
+
+    const dogRes = await fetch(`${base}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'What is the first aid for a dog bite?', language: 'en' }),
+    });
+    expect(dogRes.status).toBe(200);
+    const dogJson = await dogRes.json();
+    expect(dogJson.mode).toBe('offline');
+    expect(dogJson.sources).toContain('communicable_diseases.md');
+    expect(dogJson.answer.toLowerCase()).toContain('15 minutes');
+
+    const vaxRes = await fetch(`${base}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'A child missed a vaccine date, should we restart from the first dose?', language: 'en' }),
+    });
+    expect(vaxRes.status).toBe(200);
+    const vaxJson = await vaxRes.json();
+    expect(vaxJson.mode).toBe('offline');
+    expect(vaxJson.sources).toContain('immunisation.md');
+    expect(vaxJson.answer.toLowerCase()).toContain('never restart');
+
+    const hiAnaemiaRes = await fetch(`${base}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'गर्भवती में खून की कमी और आयरन की सावधानी बताएं', language: 'hi' }),
+    });
+    expect(hiAnaemiaRes.status).toBe(200);
+    const hiAnaemiaJson = await hiAnaemiaRes.json();
+    expect(hiAnaemiaJson.mode).toBe('offline');
+    expect(hiAnaemiaJson.answer).toContain('PHC');
+  });
 });

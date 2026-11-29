@@ -2,7 +2,10 @@
   "expo": {
     "name": "Sahayak",
     "slug": "sahayak-app",
-    "scheme": "sahayak",
+    "scheme": [
+      "sahayak",
+      "org.sahayak.asha"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -30,6 +33,7 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      "expo-web-browser",
       [
         "expo-splash-screen",
         {
@@ -47,6 +51,18 @@
         "expo-audio",
         {
           "microphonePermission": "Allow Sahayak to record visit notes so they can be transcribed."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Sahayak to use the microphone for offline voice notes.",
+          "speechRecognitionPermission": "Allow Sahayak to transcribe spoken visit notes on-device.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
         }
       ]
     ],

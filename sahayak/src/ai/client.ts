@@ -13,6 +13,7 @@
 import { redact, restoreDeep, type RedactMap } from './redact';
 import { ExtractionSchema, type Extraction } from './schemas';
 import { offlineExtract } from '../rules/offlineExtract';
+import { answerFromLocalKnowledge } from '../knowledge/localSearch';
 import { put, all, remove, uid, getSettings, type QueueItem } from '../db';
 import { getServerCaps } from '../hooks/useServerCaps';
 import type { AppLanguage } from '../i18n';
@@ -206,31 +207,18 @@ function messageFallback(input: MessageInput): string {
 
 // -------------------- Ask Didi --------------------
 
-function localizedAskOffline(lang: AppLanguage | VoiceLang): string {
-  if (lang === 'te') return 'ఇంటర్నెట్ లేదు. ఆన్‌లైన్‌లో మళ్లీ ప్రయత్నించండి.';
-  if (lang === 'hi') return 'इंटरनेट नहीं है। ऑनलाइन होकर दोबारा कोशिश करें।';
-  if (lang === 'mr') return 'इंटरनेट नाही. ऑनलाइन झाल्यावर पुन्हा प्रयत्न करा.';
-  if (lang === 'ta') return 'இணையம் இல்லை. ஆன்லைனில் வந்ததும் மீண்டும் முயற்சிக்கவும்.';
-  return 'No internet. Please try again when you are back online.';
-}
-
-function localizedAskError(lang: AppLanguage | VoiceLang): string {
-  if (lang === 'te') return 'సమాధానం ఇవ్వలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి లేదా PHC ని సంప్రదించండి.';
-  if (lang === 'hi') return 'उत्तर नहीं दे पाए। दोबारा कोशिश करें या PHC से संपर्क करें।';
-  if (lang === 'mr') return 'उत्तर देऊ शकलो नाही. कृपया पुन्हा प्रयत्न करा किंवा PHC ला संपर्क करा.';
-  if (lang === 'ta') return 'பதில் பெற முடியவில்லை. மீண்டும் முயற்சிக்கவும் அல்லது PHC-ஐத் தொடர்பு கொள்ளவும்.';
-  return 'Could not get an answer. Please retry, or contact the PHC.';
-}
-
 export async function askDidi(input: AskInput): Promise<AskResult> {
   if (!navigator.onLine) {
-    return {
-      answer: localizedAskOffline(input.language),
-      sources: [],
-      mode: 'error',
-    };
+    return answerFromLocalKnowledge({
+      question: input.question,
+      language: input.language,
+      speed: input.speed,
+      visitContext: input.visitContext,
+    });
   }
 
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9500);
   try {
     const knownNames = input.knownNames ?? [];
     const { redacted } = redact(input.question, knownNames);
@@ -242,6 +230,7 @@ export async function askDidi(input: AskInput): Promise<AskResult> {
     const res = await fetch('/api/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: ctrl.signal,
       body: JSON.stringify({
         question: redacted,
         language: input.language,
@@ -252,18 +241,23 @@ export async function askDidi(input: AskInput): Promise<AskResult> {
     });
     if (!res.ok) throw new Error(`ask HTTP ${res.status}`);
     const data = await res.json();
+    const answer = String(data?.answer ?? '').trim();
+    if (!answer) throw new Error('empty ask answer');
     return {
-      answer: String(data?.answer ?? ''),
+      answer,
       sources: Array.isArray(data?.sources) ? data.sources : [],
       refused: Boolean(data?.refused),
       mode: data?.mode,
     };
   } catch {
-    return {
-      answer: localizedAskError(input.language),
-      sources: [],
-      mode: 'error',
-    };
+    return answerFromLocalKnowledge({
+      question: input.question,
+      language: input.language,
+      speed: input.speed,
+      visitContext: input.visitContext,
+    });
+  } finally {
+    clearTimeout(timer);
   }
 }
 

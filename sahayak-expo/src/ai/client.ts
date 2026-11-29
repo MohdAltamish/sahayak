@@ -156,7 +156,7 @@ export type AskResult = {
 export async function askDidi(input: AskInput): Promise<AskResult> {
   const online = await refreshNetworkStatus();
   if (!online) {
-    return answerOffline(input.question, input.language, input.visitContext);
+    return answerOffline(input.question, input.language, input.visitContext, input.speed);
   }
 
   try {
@@ -186,15 +186,17 @@ export async function askDidi(input: AskInput): Promise<AskResult> {
 
     if (!res.ok) throw new Error(`ask HTTP ${res.status}`);
     const data = await res.json();
+    const answer = String(data?.answer ?? '').trim();
+    if (!answer) throw new Error('empty ask answer');
     return {
-      answer: String(data?.answer ?? ''),
+      answer,
       sources: Array.isArray(data?.sources) ? data.sources : [],
       refused: Boolean(data?.refused),
       mode: data?.mode,
     };
   } catch {
     // Seamless offline regional fallback if backend server is unreachable
-    return answerOffline(input.question, input.language, input.visitContext);
+    return answerOffline(input.question, input.language, input.visitContext, input.speed);
   }
 }
 

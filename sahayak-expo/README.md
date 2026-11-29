@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Sahayak Expo app logo" width="104" />
+</p>
+
 # Sahayak (Expo Android App)
 
 > *"Built so a village health worker can speak a 30-second visit note at any doorstep — even with zero signal — and never lose a critical danger sign to late-night paperwork."*
@@ -20,7 +24,7 @@ Everything critical runs **100% offline** on the phone: keyword/number extractio
 | `/report` | Monthly stats & shareable WhatsApp/PHC text report |
 | `/supervisor` | Pending & completed follow-up referral register |
 
-Also included across tabs: unified 3-column header (Account/Sign-in · Sahayak logo & title · Sync · Language · Theme), optional Firebase Email Sign-In, stacked bottom-right **Assist** and **Speak** floating quick bubbles, and custom Sahayak Android Adaptive Icon assets.
+Also included across tabs: unified 3-column header (Account/Sign-in · Sahayak logo & title · Sync · Language · Theme), optional Firebase Google & Email Sign-In, stacked bottom-right **Assist** and **Speak** floating quick bubbles, and custom Sahayak Android Adaptive Icon assets.
 
 ## Run it on your phone (Expo Go)
 
@@ -47,6 +51,11 @@ EXPO_PUBLIC_SAHAYAK_API_URL=http://192.168.0.103:3000
 
 You can override or reset this anytime inside the app under **Settings → Sahayak server**. Restart Expo with `npx expo start -c` after editing `.env.local`.
 
+### Google Sign-In
+
+- **Web (`npm run web`):** Uses Firebase `signInWithPopup` / `signInWithRedirect` automatically when `EXPO_PUBLIC_FIREBASE_*` is set (add `localhost` to Firebase Console → Authentication → Settings → Authorized domains).
+- **Android / iOS EAS builds:** Add `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (with package `org.sahayak.asha` and custom URI scheme enabled in Google Cloud Console) and/or `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` to `.env.local` (or `eas env:create`). Expo Go blocks `exp://` OAuth redirects, so use Email Sign-In in Expo Go or Google Sign-In on Web / EAS APK builds.
+
 ### Voice recording
 
 Recording sends audio to the server for transcription, so it is off until you turn on
@@ -65,6 +74,8 @@ npx expo-doctor
 ```
 
 ## Build an installable Android APK (EAS)
+
+- **Latest Preview APK:** [Download APK (expo.dev)](https://expo.dev/artifacts/eas/-QJPHPE2wyc38yDJGAcmU0Fukw1RfKyKDG5nfgYPgnI.apk) · [Build Details](https://expo.dev/accounts/mohd-altamish/projects/sahayak-app/builds/d558f1f2-65f9-4ef2-ae75-d3410677d8fe)
 
 ```bash
 npx eas-cli@latest login
