@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, usePathname } from 'expo-router';
 import { all, subscribeDb, type Person, type Referral } from '../db';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
 import { listTodayVoiceVisits, type VoiceVisit } from '../store/voiceVisits';
@@ -14,12 +15,33 @@ type UrgentItem = {
   bp?: string;
 };
 
+const STORAGE_KEY = 'sahayak_acked_alert_ids';
+let cachedAckedIds: Set<string> = new Set();
+let loadedAcked = false;
+
 export function InAppAlertBanner() {
   const { palette } = useTheme();
+  const pathname = usePathname();
   const [urgent, setUrgent] = useState<UrgentItem[]>([]);
-  const [ackedIds, setAckedIds] = useState<string[]>([]);
+  const [ackedIds, setAckedIds] = useState<Set<string>>(() => cachedAckedIds);
 
   const load = useCallback(async () => {
+    if (!loadedAcked) {
+      loadedAcked = true;
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            cachedAckedIds = new Set(arr.map(String));
+            setAckedIds(new Set(cachedAckedIds));
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+
     const [referrals, persons, voiceVisits] = await Promise.all([
       all<Referral>('referrals'),
       all<Person>('persons'),
@@ -66,7 +88,9 @@ export function InAppAlertBanner() {
     };
   }, [load]);
 
-  const unacked = urgent.filter((item) => !ackedIds.includes(item.id));
+  if (pathname.includes('/supervisor')) return null;
+
+  const unacked = urgent.filter((item) => !ackedIds.has(item.id));
   if (unacked.length === 0) return null;
 
   const top = unacked[0];
@@ -75,6 +99,14 @@ export function InAppAlertBanner() {
     reasons: [top.reason],
     bp: top.bp,
   });
+
+  const acknowledgeAll = () => {
+    const next = new Set(cachedAckedIds);
+    for (const u of unacked) next.add(u.id);
+    cachedAckedIds = next;
+    setAckedIds(next);
+    void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([...next])).catch(() => {});
+  };
 
   return (
     <View style={[styles.banner, { backgroundColor: palette.danger }]}>
@@ -89,7 +121,7 @@ export function InAppAlertBanner() {
           </Text>
         </View>
         <Pressable
-          onPress={() => setAckedIds((prev) => [...prev, ...unacked.map((u) => u.id)])}
+          onPress={acknowledgeAll}
           accessibilityLabel="Dismiss in-app alert"
           style={styles.closeBtn}
         >

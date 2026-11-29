@@ -4,10 +4,14 @@ import { getApp, getApps, initializeApp, type FirebaseApp } from '@firebase/app'
 import {
   createUserWithEmailAndPassword,
   getAuth,
+  GoogleAuthProvider,
   initializeAuth,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   type Auth,
@@ -64,6 +68,15 @@ export function mapFirebaseAuthError(err: unknown): string {
   const code = String((err as { code?: string })?.code || '');
   const raw = String((err as { message?: string })?.message || err || 'Authentication failed');
 
+  if (code.includes('unauthorized-domain')) {
+    return 'This domain is not authorized in Firebase. Add it under Firebase Console -> Authentication -> Settings -> Authorized domains.';
+  }
+  if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) {
+    return 'Google sign-in was closed before completing.';
+  }
+  if (code.includes('account-exists-with-different-credential')) {
+    return 'An account already exists with this email using another sign-in method.';
+  }
   if (
     code.includes('invalid-credential') ||
     code.includes('wrong-password') ||
@@ -80,9 +93,96 @@ export function mapFirebaseAuthError(err: unknown): string {
     return 'No internet connection. Local Sahayak features still work offline.';
   }
   if (code.includes('operation-not-allowed')) {
-    return 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.';
+    return 'Enable Email/Password and Google sign-in in Firebase Console -> Authentication -> Sign-in method.';
   }
   return raw;
+}
+
+export const GOOGLE_OAUTH_DISCOVERY = {
+  authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+  tokenEndpoint: 'https://oauth2.googleapis.com/token',
+  revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+  userInfoEndpoint: 'https://openidconnect.googleapis.com/v1/userinfo',
+} as const;
+
+export type GoogleOAuthConfig = {
+  androidClientId?: string;
+  iosClientId?: string;
+  webClientId?: string;
+  clientId?: string;
+  redirectUri?: string;
+};
+
+export function getGoogleOAuthConfig(): GoogleOAuthConfig {
+  const trim = (v: string | undefined) => (v ? v.trim() : '');
+  const androidClientId = trim(process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID);
+  const iosClientId = trim(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
+  const webClientId = trim(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID);
+  const clientId = trim(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID);
+  const redirectUri = trim(process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_URI);
+  return {
+    ...(androidClientId ? { androidClientId } : {}),
+    ...(iosClientId ? { iosClientId } : {}),
+    ...(webClientId ? { webClientId } : {}),
+    ...(clientId ? { clientId } : {}),
+    ...(redirectUri ? { redirectUri } : {}),
+  };
+}
+
+export function resolveNativeGoogleAuthOptions(
+  platformOs: string,
+  config: GoogleOAuthConfig,
+  isExpoGo: boolean,
+): {
+  clientId: string | null;
+  redirectUri: string | null;
+  unavailableReason: string | null;
+} {
+  const clientId =
+    platformOs === 'ios'
+      ? (config.iosClientId ?? config.clientId ?? null)
+      : platformOs === 'android'
+        ? (config.androidClientId ?? config.clientId ?? null)
+        : (config.webClientId ?? config.clientId ?? null);
+
+  if (!clientId) {
+    const envVar =
+      platformOs === 'ios'
+        ? 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID'
+        : 'EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID';
+    return {
+      clientId: null,
+      redirectUri: null,
+      unavailableReason: `Add ${envVar} to sahayak-expo/.env.local (and use a dev/EAS build) to enable Google Sign-In on ${platformOs === 'ios' ? 'iOS' : 'Android'}. Email sign-in works right away.`,
+    };
+  }
+
+  if (config.redirectUri) {
+    return { clientId, redirectUri: config.redirectUri, unavailableReason: null };
+  }
+
+  if (isExpoGo) {
+    return {
+      clientId,
+      redirectUri: null,
+      unavailableReason:
+        'Google blocks Expo Go (exp://) redirect URIs. Use Email sign-in in Expo Go, open Sahayak Web (http://localhost:8081), or install the EAS preview APK.',
+    };
+  }
+
+  if (platformOs === 'ios') {
+    const suffix = '.apps.googleusercontent.com';
+    const redirectUri = clientId.endsWith(suffix)
+      ? `com.googleusercontent.apps.${clientId.slice(0, -suffix.length)}:/oauthredirect`
+      : 'sahayak://oauthredirect';
+    return { clientId, redirectUri, unavailableReason: null };
+  }
+
+  return {
+    clientId,
+    redirectUri: 'org.sahayak.asha:/oauthredirect',
+    unavailableReason: null,
+  };
 }
 
 function readValidConfig(raw: unknown): FirebaseWebConfig | null {
@@ -212,6 +312,44 @@ export async function ensureAuthInitialized(): Promise<void> {
   })();
 
   return initPromise;
+}
+
+export async function signInWithGoogleWeb(): Promise<void> {
+  await ensureAuthInitialized();
+  if (!authInstance) {
+    throw new Error('Firebase is not configured. Check EXPO_PUBLIC_FIREBASE_* or Sahayak server.');
+  }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await signInWithPopup(authInstance, provider);
+  } catch (err) {
+    const code = String((err as { code?: string })?.code || '');
+    if (
+      code.includes('popup-blocked') ||
+      code.includes('operation-not-supported-in-this-environment')
+    ) {
+      await signInWithRedirect(authInstance, provider);
+      return;
+    }
+    throw new Error(mapFirebaseAuthError(err));
+  }
+}
+
+export async function signInWithGoogleIdToken(idToken: string): Promise<void> {
+  await ensureAuthInitialized();
+  if (!authInstance) {
+    throw new Error('Firebase is not configured. Check EXPO_PUBLIC_FIREBASE_* or Sahayak server.');
+  }
+  if (!idToken.trim()) {
+    throw new Error('Google Sign-In did not return an ID token.');
+  }
+  try {
+    const credential = GoogleAuthProvider.credential(idToken);
+    await signInWithCredential(authInstance, credential);
+  } catch (err) {
+    throw new Error(mapFirebaseAuthError(err));
+  }
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {

@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppHeader } from '../components/AppHeader';
 import { AppIcon } from '../components/AppIcon';
+import { AlertModal } from '../components/AlertModal';
 import { Button, Card, Initials, Notice, StatusPill } from '../components/ui';
 import { all, type Person } from '../db';
 import { SYMPTOM_LABELS, VISIT_TYPES, VISIT_TYPE_LABELS, type Symptom, type VisitType } from '../rules/vocabulary';
@@ -50,6 +51,7 @@ export default function RecordScreen() {
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<{ name: string; level: string } | null>(null);
+  const [redModalOpen, setRedModalOpen] = useState(false);
   const initialised = useRef(false);
 
   useEffect(() => {
@@ -133,6 +135,7 @@ export default function RecordScreen() {
         confirmed: true,
       });
       setSaved({ name: extraction.patient_name, level: safety.level });
+      if (safety.level === 'red') setRedModalOpen(true);
     } finally {
       setSaving(false);
     }
@@ -164,6 +167,20 @@ export default function RecordScreen() {
             </Button>
           </View>
         </View>
+        <AlertModal
+          visible={redModalOpen}
+          result={safety}
+          lang={voiceLang}
+          patientName={saved.name}
+          bp={
+            extraction.vitals.bp_systolic != null
+              ? `${extraction.vitals.bp_systolic}/${extraction.vitals.bp_diastolic ?? '?'}`
+              : undefined
+          }
+          symptomsSummary={extraction.symptoms.join(', ') || undefined}
+          phone={selectedPerson?.phone}
+          onClose={() => setRedModalOpen(false)}
+        />
       </SafeAreaView>
     );
   }

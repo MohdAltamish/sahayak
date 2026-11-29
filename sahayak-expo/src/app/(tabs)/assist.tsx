@@ -161,6 +161,10 @@ export default function AssistScreen() {
           setLiveNote(stopped.error);
           return;
         }
+        if (stopped.kind === 'text') {
+          await runLiveTurn(stopped.text);
+          return;
+        }
         const res = await transcribeAudioClip({
           audioBase64: stopped.clip.base64,
           mime: stopped.clip.mime,
@@ -177,7 +181,16 @@ export default function AssistScreen() {
       return;
     }
     stopSpeaking();
-    const started = await liveRecorder.start();
+    const started = await liveRecorder.start({
+      lang: voiceLang,
+      onAutoFinish: (result) => {
+        if (result.ok && result.kind === 'text') {
+          void runLiveTurn(result.text);
+        } else if (!result.ok) {
+          setLiveNote(result.error);
+        }
+      },
+    });
     if (!started.ok) {
       setLiveNote(started.error ?? 'Microphone unavailable. Type below to talk.');
     }
@@ -191,6 +204,10 @@ export default function AssistScreen() {
         const stopped = await recorder.stop();
         if (!stopped.ok) {
           setTranscribeNote(stopped.error);
+          return;
+        }
+        if (stopped.kind === 'text') {
+          setTranscript((prev) => appendTranscript(prev, stopped.text));
           return;
         }
         const res = await transcribeAudioClip({
@@ -208,7 +225,16 @@ export default function AssistScreen() {
       }
       return;
     }
-    const started = await recorder.start();
+    const started = await recorder.start({
+      lang: voiceLang,
+      onAutoFinish: (result) => {
+        if (result.ok && result.kind === 'text') {
+          setTranscript((prev) => appendTranscript(prev, result.text));
+        } else if (!result.ok) {
+          setTranscribeNote(result.error);
+        }
+      },
+    });
     if (!started.ok) setTranscribeNote(started.error ?? 'Could not start audio recorder on this device.');
   };
 

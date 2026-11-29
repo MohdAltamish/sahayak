@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { all, type Person, type Referral } from '../db';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
 import { listTodayVoiceVisits, type VoiceVisit } from '../store/voiceVisits';
@@ -12,6 +12,27 @@ type UrgentItem = {
   bp?: string;
 };
 
+const STORAGE_KEY = 'sahayak_acked_alert_ids';
+
+function loadAckedIds(): Set<string> {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveAckedIds(ids: Set<string>) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Ignore storage errors in private mode
+  }
+}
+
 export function notifyInAppAlertChanged() {
   try {
     window.dispatchEvent(new Event('sahayak-inapp-alert-changed'));
@@ -21,8 +42,9 @@ export function notifyInAppAlertChanged() {
 }
 
 export default function InAppAlertBanner() {
+  const location = useLocation();
   const [urgent, setUrgent] = useState<UrgentItem[]>([]);
-  const [ackedIds, setAckedIds] = useState<string[]>([]);
+  const [ackedIds, setAckedIds] = useState<Set<string>>(() => loadAckedIds());
 
   const load = useCallback(async () => {
     const [referrals, persons, voiceVisits] = await Promise.all([
@@ -71,7 +93,9 @@ export default function InAppAlertBanner() {
     };
   }, [load]);
 
-  const unacked = urgent.filter((item) => !ackedIds.includes(item.id));
+  if (location.pathname.startsWith('/supervisor')) return null;
+
+  const unacked = urgent.filter((item) => !ackedIds.has(item.id));
   if (unacked.length === 0) return null;
 
   const top = unacked[0];
@@ -81,11 +105,18 @@ export default function InAppAlertBanner() {
     bp: top.bp,
   });
 
+  const acknowledgeAll = () => {
+    const next = new Set(ackedIds);
+    for (const u of unacked) next.add(u.id);
+    saveAckedIds(next);
+    setAckedIds(next);
+  };
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className="mt-2 mb-1 rounded-md bg-danger text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+      className="mt-2.5 mb-1 rounded-md bg-danger text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
     >
       <div className="min-w-0 flex-1 flex items-start gap-2">
         <span className="pt-0.5 shrink-0" aria-hidden="true">
@@ -124,7 +155,7 @@ export default function InAppAlertBanner() {
         </Link>
         <button
           type="button"
-          onClick={() => setAckedIds((prev) => [...prev, ...unacked.map((u) => u.id)])}
+          onClick={acknowledgeAll}
           aria-label="Acknowledge in-app alert"
           className="h-7 w-7 rounded inline-flex items-center justify-center text-white/85 hover:bg-white/15"
         >

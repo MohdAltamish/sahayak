@@ -140,10 +140,10 @@ export function buildVisitRecords(params: {
   };
 
   const referral: Referral | null =
-    params.safety.level === 'red' && params.person
+    params.safety.level === 'red'
       ? {
         id: `ref_${makeId()}`,
-        person_id: params.person.id,
+        person_id: params.person?.id ?? visit.person_id,
         visit_id: visitId,
         facility: DEFAULT_REFERRAL_FACILITY,
         reason: voiceVisit.danger_reason || 'Red alert triggered during home visit',

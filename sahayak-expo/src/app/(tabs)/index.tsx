@@ -14,6 +14,7 @@ import { transcribeAudioClip } from '../../ai/client';
 import type { Extraction } from '../../ai/schemas';
 import { AppHeader } from '../../components/AppHeader';
 import { AppIcon } from '../../components/AppIcon';
+import { AlertModal } from '../../components/AlertModal';
 import { Button, Card, Notice, StatusPill } from '../../components/ui';
 import { all, subscribeDb, type Person } from '../../db';
 import { DEMO_TRANSCRIPTS } from '../../demo/demoTranscripts';
@@ -44,6 +45,7 @@ export default function SpeakScreen() {
   const auth = useAuth();
 
   const [transcript, setTranscript] = useState('');
+  const [interimSpeech, setInterimSpeech] = useState('');
   const recorder = useVoiceRecorder();
   const recording = recorder.recording;
   const [transcribing, setTranscribing] = useState(false);
@@ -55,6 +57,12 @@ export default function SpeakScreen() {
   const [editName, setEditName] = useState('');
   const [editNextVisit, setEditNextVisit] = useState('');
   const [persons, setPersons] = useState<Person[]>([]);
+  const [redAlertState, setRedAlertState] = useState<{
+    result: ReviewData['safety'];
+    name: string;
+    bp?: string;
+    symptomsSummary?: string;
+  } | null>(null);
 
   const loadPersons = useCallback(async () => {
     setPersons(await all<Person>('persons'));
@@ -93,8 +101,13 @@ export default function SpeakScreen() {
       setTranscribing(true);
       try {
         const stopped = await recorder.stop();
+        setInterimSpeech('');
         if (!stopped.ok) {
           setBanner(stopped.error);
+          return;
+        }
+        if (stopped.kind === 'text') {
+          setTranscript((prev) => appendTranscript(prev, stopped.text));
           return;
         }
         const res = await transcribeAudioClip({
@@ -112,7 +125,19 @@ export default function SpeakScreen() {
       }
       return;
     }
-    const started = await recorder.start();
+    setInterimSpeech('');
+    const started = await recorder.start({
+      lang: voiceLang,
+      onInterim: (text) => setInterimSpeech(text),
+      onAutoFinish: (result) => {
+        setInterimSpeech('');
+        if (result.ok && result.kind === 'text') {
+          setTranscript((prev) => appendTranscript(prev, result.text));
+        } else if (!result.ok) {
+          setBanner(result.error);
+        }
+      },
+    });
     if (!started.ok) setBanner(started.error ?? 'Microphone unavailable.');
   };
 
@@ -162,6 +187,17 @@ export default function SpeakScreen() {
     setReviewData(null);
     setTranscript('');
     setSavedToast(`Saved ${extraction.patient_name} (${safety.level.toUpperCase()}). View in Visits.`);
+    if (safety.level === 'red') {
+      setRedAlertState({
+        result: safety,
+        name: extraction.patient_name,
+        bp:
+          extraction.vitals.bp_systolic != null
+            ? `${extraction.vitals.bp_systolic}/${extraction.vitals.bp_diastolic ?? '?'}`
+            : undefined,
+        symptomsSummary: extraction.symptoms.join(', ') || undefined,
+      });
+    }
   };
 
   const uiLang = toUiLang(voiceLang);
@@ -216,13 +252,15 @@ export default function SpeakScreen() {
           </Pressable>
           <Text style={[styles.micTitle, { color: palette.ink }]}>
             {recording
-              ? 'Recording audio… tap to stop'
+              ? 'Listening… tap to stop'
               : transcribing
                 ? 'Transcribing speech…'
                 : 'Tap mic and describe the visit'}
           </Text>
           <Text style={[styles.micHint, { color: palette.muted }]}>
-            Works 100% offline with demo transcripts or typed notes in {langMeta.label}.
+            {recording && interimSpeech
+              ? `“${interimSpeech}”`
+              : `Speak in ${langMeta.label} (on-device) or type / tap a demo note below.`}
           </Text>
         </Card>
 
@@ -469,6 +507,15 @@ export default function SpeakScreen() {
           ))}
         </View>
       </ScrollView>
+      <AlertModal
+        visible={redAlertState !== null}
+        result={redAlertState?.result ?? null}
+        lang={voiceLang}
+        patientName={redAlertState?.name ?? 'Patient'}
+        bp={redAlertState?.bp}
+        symptomsSummary={redAlertState?.symptomsSummary}
+        onClose={() => setRedAlertState(null)}
+      />
     </SafeAreaView>
   );
 }

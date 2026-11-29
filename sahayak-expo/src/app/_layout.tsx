@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ensureInitialDemoVillage } from '../demo/demoVillage';
 import { I18nProvider } from '../i18n';
@@ -8,6 +9,8 @@ import { ensureAuthInitialized } from '../store/firebaseAuth';
 import { LanguageProvider } from '../store/language';
 import { loadVoicePrefs } from '../store/preferences';
 import { ThemeProvider, useTheme } from '../theme/tokens';
+
+WebBrowser.maybeCompleteAuthSession();
 
 function RootNavigator() {
   const { palette, resolved } = useTheme();

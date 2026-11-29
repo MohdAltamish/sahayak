@@ -11,6 +11,7 @@ import { Button, Card, Notice, StatusPill } from '../../components/ui';
 import { wipeAllData } from '../../db';
 import { loadDemoVillage } from '../../demo/demoVillage';
 import { speak } from '../../speech/SpeechOutput';
+import { checkOfflineVoiceInstalled, downloadOfflineVoicePack } from '../../speech/useVoiceRecorder';
 import {
   envApiUrl,
   getApiBaseUrl,
@@ -59,6 +60,13 @@ export default function SettingsScreen() {
   const [rateDraft, setRateDraft] = useState(prefs.rate);
   const [authOpen, setAuthOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [offlinePack, setOfflinePack] = useState<{
+    available: boolean;
+    onDeviceSupported: boolean;
+    installed: boolean;
+    locale: string;
+  } | null>(null);
+  const [downloadingPack, setDownloadingPack] = useState(false);
 
   const checkConnection = useCallback(async () => {
     setConn({ kind: 'checking' });
@@ -78,6 +86,31 @@ export default function SettingsScreen() {
   useEffect(() => {
     setRateDraft(prefs.rate);
   }, [prefs.rate]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void checkOfflineVoiceInstalled(voiceLang).then((res) => {
+      if (!cancelled) setOfflinePack(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [voiceLang]);
+
+  const handleDownloadOfflinePack = async () => {
+    setDownloadingPack(true);
+    try {
+      const res = await downloadOfflineVoicePack(voiceLang);
+      if (res.ok) {
+        setNotice(res.message || 'Offline voice pack ready.');
+        setOfflinePack(await checkOfflineVoiceInstalled(voiceLang));
+      } else {
+        setNotice(res.error);
+      }
+    } finally {
+      setDownloadingPack(false);
+    }
+  };
 
   const saveUrl = async () => {
     const n = normalizeApiUrl(urlInput);
@@ -269,12 +302,34 @@ export default function SettingsScreen() {
             Play sample
           </Button>
 
+          {offlinePack?.available && offlinePack.onDeviceSupported ? (
+            <View style={styles.statusRow}>
+              <StatusPill
+                kind={offlinePack.installed ? 'safe' : 'watch'}
+                label={
+                  offlinePack.installed
+                    ? `Offline voice ready (${offlinePack.locale})`
+                    : `Offline voice not downloaded (${offlinePack.locale})`
+                }
+              />
+              {!offlinePack.installed ? (
+                <Button
+                  variant="outline"
+                  disabled={downloadingPack}
+                  onPress={() => void handleDownloadOfflinePack()}
+                >
+                  {downloadingPack ? 'Downloading…' : 'Download offline voice pack'}
+                </Button>
+              ) : null}
+            </View>
+          ) : null}
+
           <View style={styles.switchRow}>
             <View style={styles.flex1}>
               <Text style={[styles.label, { color: palette.ink }]}>Use cloud voice</Text>
               <Text style={[styles.help, { color: palette.muted }]}>
                 Sends recorded audio to the Sahayak server and its speech provider for transcription.
-                Audio is not stored on this phone. Off means you type visits instead.
+                Audio is not stored on this phone. Off uses on-device Android speech recognition (or typed notes).
               </Text>
               {conn.kind === 'done' && !stt ? (
                 <Text style={[styles.help, { color: palette.watch }]}>

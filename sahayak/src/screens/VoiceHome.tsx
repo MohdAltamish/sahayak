@@ -173,13 +173,19 @@ export default function VoiceHome() {
         const line = eff.text ?? (eff.lineKey ? SPOKEN_LINES[eff.lang][eff.lineKey] : '');
         if (!line) return;
         const isDangerSpeak = eff.lineKey === 'danger';
-        if (isDangerSpeak) setAlertSpeechDone(false);
+        let failsafeTimer: number | undefined;
+        if (isDangerSpeak) {
+          setAlertSpeechDone(false);
+          // Failsafe so "Continue" never stays hidden if browser TTS stalls
+          failsafeTimer = window.setTimeout(() => setAlertSpeechDone(true), 4000);
+        }
 
         await speak(line, eff.lang, {
           rate: voiceRate,
           onNoVoice: (shown) => setSpokenFallbackText(shown),
         });
 
+        if (failsafeTimer) window.clearTimeout(failsafeTimer);
         if (isDangerSpeak) setAlertSpeechDone(true);
         if (machineRef.current.phase === 'readback') {
           dispatchRef.current({ type: 'TTS_DONE' });

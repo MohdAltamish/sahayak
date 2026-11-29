@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next';
 
 import AppHeader, { readStoredVoiceLang } from '../components/AppHeader';
 import Icon from '../components/Icon';
+import { notifyInAppAlertChanged } from '../components/InAppAlertBanner';
 import ReviewCard from '../components/ReviewCard';
 import AlertPanel from '../components/AlertPanel';
 import { aiUnavailableNotice, evaluate, keywordFallback, mergeResults, type Result } from '../rules/engine';
@@ -191,6 +192,7 @@ export default function ReviewVisit() {
           history: [{ at: Date.now(), status: 'Pending' }],
         };
         await put('referrals', referral);
+        notifyInAppAlertChanged();
       }
 
       // Family message — English reasons help the LLM even if the
