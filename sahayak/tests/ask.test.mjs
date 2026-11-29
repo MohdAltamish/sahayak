@@ -39,6 +39,7 @@ async function startTestApp() {
 
 describe('/api/ask chatbot endpoint', () => {
   it('refuses dosing questions and answers pregnancy/Hindi questions in offline mode', async () => {
+    delete process.env.GEMINI_API_KEY;
     delete process.env.LLM_BASE_URL;
     delete process.env.LLM_API_KEY;
     delete process.env.LLM_MODEL;

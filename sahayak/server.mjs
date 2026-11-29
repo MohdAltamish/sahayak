@@ -4,8 +4,10 @@
 
 // Load .env.local (then .env) for local development — no extra packages needed.
 // Node 20.6+ has native --env-file; this fallback works on all LTS versions.
+// Set SAHAYAK_SKIP_ENV_FILE=1 to ignore these files (used by the keyless startup test).
 import { readFileSync, existsSync as envExists } from 'node:fs';
-for (const envFile of ['.env.local', '.env']) {
+const envFiles = process.env.SAHAYAK_SKIP_ENV_FILE === '1' ? [] : ['.env.local', '.env'];
+for (const envFile of envFiles) {
   if (envExists(envFile)) {
     for (const line of readFileSync(envFile, 'utf8').split('\n')) {
       const trimmed = line.trim();

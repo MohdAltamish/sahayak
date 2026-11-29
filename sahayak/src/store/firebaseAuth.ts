@@ -16,6 +16,8 @@ export type FirebaseWebConfig = {
   authDomain: string;
   projectId: string;
   appId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
 };
 
 export type AuthUserProfile = {
@@ -99,8 +101,18 @@ export function readValidFirebaseConfig(raw: unknown): FirebaseWebConfig | null 
   const authDomain = typeof r.authDomain === 'string' ? r.authDomain.trim() : '';
   const projectId = typeof r.projectId === 'string' ? r.projectId.trim() : '';
   const appId = typeof r.appId === 'string' ? r.appId.trim() : '';
+  const storageBucket = typeof r.storageBucket === 'string' ? r.storageBucket.trim() : '';
+  const messagingSenderId =
+    typeof r.messagingSenderId === 'string' ? r.messagingSenderId.trim() : '';
   if (!apiKey || !authDomain || !projectId) return null;
-  return { apiKey, authDomain, projectId, ...(appId ? { appId } : {}) };
+  return {
+    apiKey,
+    authDomain,
+    projectId,
+    ...(appId ? { appId } : {}),
+    ...(storageBucket ? { storageBucket } : {}),
+    ...(messagingSenderId ? { messagingSenderId } : {}),
+  };
 }
 
 function toUserProfile(u: User): AuthUserProfile {
@@ -126,6 +138,8 @@ function readBuildTimeConfig(): { config: FirebaseWebConfig | null; emulatorUrl:
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
     projectId: env.VITE_FIREBASE_PROJECT_ID,
     appId: env.VITE_FIREBASE_APP_ID,
+    storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   });
   return { config, emulatorUrl: (env.VITE_FIREBASE_AUTH_EMULATOR_URL || '').trim() };
 }
@@ -170,12 +184,12 @@ async function initFirebaseWithConfig(cfg: FirebaseWebConfig, emulatorUrl: strin
     unsubscribeAuth = null;
   }
   if (appInstance) {
-    await deleteApp(appInstance).catch(() => {});
+    await deleteApp(appInstance).catch(() => { });
     appInstance = null;
     authInstance = null;
   } else {
     const existing = getApps().find((a) => a.name === 'sahayak-auth');
-    if (existing) await deleteApp(existing).catch(() => {});
+    if (existing) await deleteApp(existing).catch(() => { });
   }
 
   appInstance = initializeApp(cfg, 'sahayak-auth');
@@ -293,6 +307,16 @@ export async function signInWithGoogle(): Promise<AuthUserProfile> {
     const cred = await authMod.signInWithPopup(authInstance, provider);
     return toUserProfile(cred.user);
   } catch (err) {
+    const code = String((err as { code?: string })?.code || '');
+    // Pop-ups are often blocked in installed PWAs / mobile browsers: fall back to a
+    // full-page redirect. onAuthStateChanged picks up the user when the page returns.
+    if (
+      code.includes('popup-blocked') ||
+      code.includes('operation-not-supported-in-this-environment')
+    ) {
+      await authMod.signInWithRedirect(authInstance, provider);
+      return new Promise<AuthUserProfile>(() => { });
+    }
     throw new Error(mapFirebaseAuthError(err));
   }
 }

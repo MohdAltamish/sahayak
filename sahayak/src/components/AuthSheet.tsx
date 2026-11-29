@@ -155,6 +155,19 @@ export default function AuthSheet({ open, onClose }: Props) {
         </div>
       ) : (
         <div className="space-y-4">
+          {auth.status === 'loading' && (
+            <Notice tone="lavender" icon="info">
+              Connecting to sign-in service…
+            </Notice>
+          )}
+
+          {auth.status === 'unconfigured' && (
+            <Notice tone="warn" icon="alert">
+              {auth.error ||
+                'Sign-in is not set up on this build. Add the VITE_FIREBASE_* (or FIREBASE_*) values to .env.local and restart.'}
+            </Notice>
+          )}
+
           {errorMsg && (
             <Notice tone="warn" icon="alert">
               {errorMsg}

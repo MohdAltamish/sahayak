@@ -3,6 +3,10 @@ services:
     build: .
     ports:
       - "3000:3000"
+    # Optional: loads GEMINI_* and FIREBASE_* at runtime if .env.local exists.
+    env_file:
+      - path: .env.local
+        required: false
     environment:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}

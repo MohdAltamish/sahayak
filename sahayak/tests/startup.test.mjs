@@ -52,6 +52,7 @@ describe('server startup in keyless mode', () => {
       env: {
         PATH: process.env.PATH || '',
         PORT: String(childPort),
+        SAHAYAK_SKIP_ENV_FILE: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
