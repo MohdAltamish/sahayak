@@ -18,6 +18,7 @@
 // ------------------------------------------------------------------
 
 import { z } from 'zod';
+import { callOpenAiCompat } from '../src/ai/openAiCompat.js';
 
 const RequestSchema = z.object({
   person_name: z.string().max(120).optional().default(''),
@@ -59,25 +60,18 @@ function fallbackMessage({ person_name, alert_level, language }) {
 
 // -------------------- LLM call --------------------
 async function callLLM(systemPrompt, userPrompt, env) {
-  const url = `${env.LLM_BASE_URL.replace(/\/$/, '')}/chat/completions`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.LLM_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: env.LLM_MODEL,
-      temperature: 0.5,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-    }),
+  return callOpenAiCompat({
+    baseUrl: env.LLM_BASE_URL,
+    apiKey: env.LLM_API_KEY,
+    model: env.LLM_MODEL,
+    fallbackModels: env.LLM_FALLBACK_MODELS,
+    temperature: 0.5,
+    timeoutMs: 8500,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
   });
-  if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
-  const data = await res.json();
-  return data?.choices?.[0]?.message?.content?.trim() ?? '';
 }
 
 // -------------------- Handler --------------------
@@ -102,9 +96,10 @@ export default async function handler(req, res) {
 
   // If the LLM is not configured, return the fallback immediately.
   const env = {
-    LLM_BASE_URL: process.env.LLM_BASE_URL,
-    LLM_API_KEY: process.env.LLM_API_KEY,
-    LLM_MODEL: process.env.LLM_MODEL,
+    LLM_BASE_URL: process.env.LLM_BASE_URL?.trim(),
+    LLM_API_KEY: process.env.LLM_API_KEY?.trim(),
+    LLM_MODEL: process.env.LLM_MODEL?.trim(),
+    LLM_FALLBACK_MODELS: process.env.LLM_FALLBACK_MODELS?.trim(),
   };
   if (!env.LLM_BASE_URL || !env.LLM_API_KEY || !env.LLM_MODEL) {
     return res.status(200).json({

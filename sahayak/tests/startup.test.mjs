@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import { mkdtempSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -45,8 +46,13 @@ describe('server startup in keyless mode', () => {
     expect(html).toContain('<title>Sahayak</title>');
     expect(html).not.toContain('fonts.googleapis.com');
 
-    // Also spawn server.mjs with an empty environment (no keys, no .env)
-    const childPort = port + 1000;
+    // Ask the OS for a free port instead of adding 1000 to an ephemeral
+    // port, which can overflow past 65535 and make this test flaky.
+    const probe = net.createServer();
+    await new Promise((resolveListen) => probe.listen(0, '127.0.0.1', resolveListen));
+    const childPort = probe.address().port;
+    await new Promise((resolveClose) => probe.close(resolveClose));
+
     const child = spawn(process.execPath, ['server.mjs'], {
       cwd: ROOT,
       env: {
@@ -82,7 +88,7 @@ describe('server startup in keyless mode', () => {
     const healthRes = await fetch(`http://127.0.0.1:${childPort}/api/health`);
     expect(healthRes.status).toBe(200);
     const health = await healthRes.json();
-    expect(health).toEqual({ llm: false, stt: false });
+    expect(health).toEqual({ llm: false, stt: false, tts: false });
 
     const authCfgRes = await fetch(`http://127.0.0.1:${childPort}/api/auth-config`);
     expect(authCfgRes.status).toBe(200);

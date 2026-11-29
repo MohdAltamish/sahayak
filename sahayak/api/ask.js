@@ -21,6 +21,7 @@ import {
   refusalAnswer,
   retrieveDocs,
 } from '../src/knowledge/engine.js';
+import { callOpenAiCompat } from '../src/ai/openAiCompat.js';
 
 // -------------------- Request validation --------------------
 const HistoryItemSchema = z.object({
@@ -143,37 +144,22 @@ async function callGemini(systemPrompt, history, userPrompt, env) {
 }
 
 async function callLLM(systemPrompt, history, userPrompt, env) {
-  if (env.GEMINI_API_KEY && (!env.LLM_BASE_URL || !env.LLM_API_KEY || !env.LLM_MODEL)) {
-    return callGemini(systemPrompt, history, userPrompt, env);
-  }
-  const url = `${env.LLM_BASE_URL.replace(/\/$/, '')}/chat/completions`;
-  const messages = [
-    { role: 'system', content: systemPrompt },
-    ...history.map((h) => ({ role: h.role, content: h.content })),
-    { role: 'user', content: userPrompt },
-  ];
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.LLM_API_KEY}`,
-      },
-      signal: ctrl.signal,
-      body: JSON.stringify({
-        model: env.LLM_MODEL,
-        temperature: 0.2,
-        messages,
-      }),
+  if (env.LLM_BASE_URL && env.LLM_API_KEY && env.LLM_MODEL) {
+    return callOpenAiCompat({
+      baseUrl: env.LLM_BASE_URL,
+      apiKey: env.LLM_API_KEY,
+      model: env.LLM_MODEL,
+      fallbackModels: env.LLM_FALLBACK_MODELS,
+      temperature: 0.2,
+      timeoutMs: 8500,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...history.map((h) => ({ role: h.role, content: h.content })),
+        { role: 'user', content: userPrompt },
+      ],
     });
-    if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
-    const data = await res.json();
-    return data?.choices?.[0]?.message?.content?.trim() ?? '';
-  } finally {
-    clearTimeout(timer);
   }
+  return callGemini(systemPrompt, history, userPrompt, env);
 }
 
 // -------------------- Handler --------------------
@@ -215,6 +201,7 @@ export default async function handler(req, res) {
     LLM_BASE_URL: process.env.LLM_BASE_URL?.trim(),
     LLM_API_KEY: process.env.LLM_API_KEY?.trim(),
     LLM_MODEL: process.env.LLM_MODEL?.trim(),
+    LLM_FALLBACK_MODELS: process.env.LLM_FALLBACK_MODELS?.trim(),
   };
   const hasLlm = Boolean(
     env.GEMINI_API_KEY || (env.LLM_BASE_URL && env.LLM_API_KEY && env.LLM_MODEL),

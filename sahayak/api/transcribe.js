@@ -18,6 +18,8 @@
 // before it is sent to the language model (/api/extract).
 // ------------------------------------------------------------------
 
+import { isOpenRouterUrl } from '../src/ai/openAiCompat.js';
+
 const EXT = {
   'audio/webm': 'webm',
   'audio/ogg': 'ogg',
@@ -52,11 +54,12 @@ export default async function handler(req, res) {
   const base = process.env.LLM_BASE_URL?.trim();
   const key = process.env.LLM_API_KEY?.trim();
   const model = process.env.STT_MODEL || 'whisper-large-v3';
+  const hasSttCompat = Boolean(base && key && !isOpenRouterUrl(base));
 
-  if (!geminiKey && (!base || !key)) {
+  if (!geminiKey && !hasSttCompat) {
     return res.status(500).json({
       ok: false,
-      error: 'Speech AI not configured (set GEMINI_API_KEY or LLM_BASE_URL + LLM_API_KEY).',
+      error: 'Speech AI not configured (set GEMINI_API_KEY or a non-OpenRouter LLM_BASE_URL + LLM_API_KEY).',
     });
   }
 
@@ -78,7 +81,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    if (geminiKey && (!base || !key)) {
+    if (geminiKey && !hasSttCompat) {
       const geminiModel = process.env.GEMINI_STT_MODEL || 'gemini-3.8-flash';
       const r = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,

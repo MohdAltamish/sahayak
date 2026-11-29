@@ -18,6 +18,7 @@
 // ------------------------------------------------------------------
 
 import { z } from 'zod';
+import { callOpenAiCompat } from '../src/ai/openAiCompat.js';
 
 // -------------------- Request validation --------------------
 const RequestSchema = z.object({
@@ -121,27 +122,16 @@ Response shape:
 
 // -------------------- LLM call --------------------
 async function callLLM(messages, env) {
-  const url = `${env.LLM_BASE_URL.replace(/\/$/, '')}/chat/completions`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.LLM_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: env.LLM_MODEL,
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages,
-    }),
+  return callOpenAiCompat({
+    baseUrl: env.LLM_BASE_URL,
+    apiKey: env.LLM_API_KEY,
+    model: env.LLM_MODEL,
+    fallbackModels: env.LLM_FALLBACK_MODELS,
+    temperature: 0,
+    responseFormat: { type: 'json_object' },
+    timeoutMs: 12000,
+    messages,
   });
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`LLM HTTP ${res.status}: ${text.slice(0, 200)}`);
-  }
-  const data = await res.json();
-  const raw = data?.choices?.[0]?.message?.content ?? '';
-  return raw;
 }
 
 // -------------------- JSON parsing helper --------------------
@@ -169,9 +159,10 @@ export default async function handler(req, res) {
 
   // Env check.
   const env = {
-    LLM_BASE_URL: process.env.LLM_BASE_URL,
-    LLM_API_KEY: process.env.LLM_API_KEY,
-    LLM_MODEL: process.env.LLM_MODEL,
+    LLM_BASE_URL: process.env.LLM_BASE_URL?.trim(),
+    LLM_API_KEY: process.env.LLM_API_KEY?.trim(),
+    LLM_MODEL: process.env.LLM_MODEL?.trim(),
+    LLM_FALLBACK_MODELS: process.env.LLM_FALLBACK_MODELS?.trim(),
   };
   if (!env.LLM_BASE_URL || !env.LLM_API_KEY || !env.LLM_MODEL) {
     return res.status(500).json({

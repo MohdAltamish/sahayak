@@ -11,6 +11,7 @@ const savedEnv = {
   LLM_BASE_URL: process.env.LLM_BASE_URL,
   LLM_API_KEY: process.env.LLM_API_KEY,
   LLM_MODEL: process.env.LLM_MODEL,
+  LLM_FALLBACK_MODELS: process.env.LLM_FALLBACK_MODELS,
 };
 
 afterEach(async () => {
@@ -19,6 +20,7 @@ afterEach(async () => {
   process.env.LLM_BASE_URL = savedEnv.LLM_BASE_URL;
   process.env.LLM_API_KEY = savedEnv.LLM_API_KEY;
   process.env.LLM_MODEL = savedEnv.LLM_MODEL;
+  process.env.LLM_FALLBACK_MODELS = savedEnv.LLM_FALLBACK_MODELS;
   while (cleanups.length > 0) {
     const fn = cleanups.pop();
     await fn();
@@ -222,5 +224,52 @@ describe('/api/ask chatbot endpoint', () => {
     const hiAnaemiaJson = await hiAnaemiaRes.json();
     expect(hiAnaemiaJson.mode).toBe('offline');
     expect(hiAnaemiaJson.answer).toContain('PHC');
+  });
+
+  it('switches to fallback model when primary model returns 402/429', async () => {
+    const seenModels = [];
+    const mockOpenRouter = http.createServer(async (req, res) => {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      seenModels.push(body.model);
+      if (body.model === 'openrouter/auto') {
+        res.writeHead(402, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Insufficient credits' } }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: 'Refer to the PHC if there is any vaginal bleeding. If in doubt, refer to the PHC.',
+              },
+            },
+          ],
+        }),
+      );
+    });
+    await new Promise((res) => mockOpenRouter.listen(0, '127.0.0.1', res));
+    cleanups.push(() => new Promise((res) => mockOpenRouter.close(() => res())));
+    const llmAddr = mockOpenRouter.address();
+
+    process.env.LLM_BASE_URL = `http://127.0.0.1:${llmAddr.port}/v1`;
+    process.env.LLM_API_KEY = 'test-or-key';
+    process.env.LLM_MODEL = 'openrouter/auto';
+    process.env.LLM_FALLBACK_MODELS = 'openrouter/free';
+
+    const base = await startTestApp();
+    const res = await fetch(`${base}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'What are danger signs?', language: 'en' }),
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.mode).toBe('llm');
+    expect(json.answer).toContain('refer to the PHC');
+    expect(seenModels).toEqual(['openrouter/auto', 'openrouter/free']);
   });
 });

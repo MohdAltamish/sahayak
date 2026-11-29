@@ -36,5 +36,13 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
+    // The API handlers are served by server.mjs on port 3000.
+    // This makes `npm run dev` (5173) use the same keys and endpoints.
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+    },
   },
 });

@@ -1,4 +1,5 @@
 import { VOICE_SPEECH_LOCALE, type VoiceLang } from '../voice/langs';
+import { speakCloud, stopCloudSpeech } from './cloudTts';
 
 export function pickBestVoice(
   voices: SpeechSynthesisVoice[],
@@ -66,6 +67,7 @@ export function playFallbackTone(): void {
 }
 
 export function stopSpeaking(): void {
+  stopCloudSpeech();
   try {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -78,6 +80,8 @@ export function stopSpeaking(): void {
 export type SpeakOptions = {
   rate?: number;
   onNoVoice?: (text: string) => void;
+  // Set false to force the on-device voice only (used by tests).
+  allowCloud?: boolean;
 };
 
 export async function speak(
@@ -88,11 +92,19 @@ export async function speak(
   const clean = text.trim();
   if (!clean) return { spoken: false };
 
+  // Stop any previous cloud clip so two replies never overlap.
+  stopCloudSpeech();
+
+  const allowCloud = opts.allowCloud !== false;
+
   if (
     typeof window === 'undefined' ||
     !('speechSynthesis' in window) ||
-    typeof SpeechSynthesisUtterance === 'undefined'
+    !('SpeechSynthesisUtterance' in window)
   ) {
+    if (allowCloud && (await speakCloud(clean, lang, { rate: opts.rate }))) {
+      return { spoken: true };
+    }
     playFallbackTone();
     opts.onNoVoice?.(clean);
     return { spoken: false };
@@ -101,13 +113,16 @@ export async function speak(
   const synth = window.speechSynthesis;
   const locale = VOICE_SPEECH_LOCALE[lang];
   const voices = await getVoicesWithWait(synth);
+  // Prefer a matching local voice, but do NOT bail if none found —
+  // Chrome/Android will use Google's online TTS engine for Indian languages
+  // automatically when utterance.lang is set, even without a local voice pack.
   const voice = pickBestVoice(voices, locale);
 
-  // If voices are populated and none match this language, never fail silently: beep + notify UI
-  if (voices.length > 0 && !voice) {
-    playFallbackTone();
-    opts.onNoVoice?.(clean);
-    return { spoken: false };
+  // A missing voice means the browser will often read the text with a
+  // wrong-language voice. Use the server voice instead so Marathi, Tamil
+  // and Telugu sound right on phones and desktops with no voice pack.
+  if (!voice && allowCloud && (await speakCloud(clean, lang, { rate: opts.rate }))) {
+    return { spoken: true };
   }
 
   return new Promise((resolve) => {
@@ -124,12 +139,23 @@ export async function speak(
 
     try {
       synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(clean);
+      const utterance = new window.SpeechSynthesisUtterance(clean);
       utterance.lang = locale;
+      // Only pin to a specific voice if we found a local match;
+      // otherwise leave utterance.voice unset so the browser picks its best available
+      // (including online voices on Chrome).
       if (voice) utterance.voice = voice;
       utterance.rate = opts.rate ?? 0.85;
       utterance.onend = () => finish(true);
-      utterance.onerror = () => {
+      utterance.onerror = (event) => {
+        // Chrome reports 'canceled'/'interrupted' when speech is stopped or
+        // replaced on purpose (navigation, new line, repeat button). That is not
+        // a missing-voice failure, so don't beep or show the fallback banner.
+        if (event.error === 'canceled' || event.error === 'interrupted') {
+          finish(false);
+          return;
+        }
+        // Real error (language-not-supported, network, etc.) — notify UI.
         playFallbackTone();
         opts.onNoVoice?.(clean);
         finish(false);

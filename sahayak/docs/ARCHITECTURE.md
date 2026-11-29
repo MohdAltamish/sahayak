@@ -16,12 +16,13 @@ Browser (Chrome, PWA)
  ├─ NumberParser          "dedh sau" -> 150, "aath mahine" -> 8 months
  ├─ HealthDictionary      editable word map per language
  ├─ DangerRules           pure functions, no model involved
- ├─ SpeechOutput          speechSynthesis, per-language voice
+ ├─ SpeechOutput          device speechSynthesis -> /api/tts server voice (optional)
  ├─ VisitStore            IndexedDB
  └─ SyncQueue             mock endpoint, Synced / Waiting badge
 
 Container
- └─ Static server (nginx or node) on port 3000, serves the built app
+ └─ Node/Vercel server on port 3000: serves the built app and /api/*
+      └─ /api/tts  optional Gemini TTS, used only when the device has no voice
 ```
 
 ## Why these choices
@@ -30,6 +31,7 @@ Container
 - **Rule extractor as default.** Judges start the app without keys, so the main flow cannot depend on an LLM. The LLM only improves messy input.
 - **Danger rules in code.** Predictable, testable, reviewable by a doctor line by line.
 - **Interfaces around speech and extraction.** Lets us swap in Whisper or a cloud engine without touching the UI.
+- **Device voice first, server voice only when needed.** A voice already installed on the phone costs nothing and works offline. If the device has no voice for Marathi/Tamil/Telugu, `SpeechOutput` calls `/api/tts` (Gemini) so the reply still plays. The key stays on the server; users install nothing.
 
 ## Data flow
 
@@ -74,7 +76,7 @@ speech -> transcript + confidence
 ├─ README.md
 ├─ public/            manifest, service worker, icons
 ├─ src/
-│   ├─ speech/        WebSpeechInput, TypedInput, SpeechOutput
+│   ├─ speech/        WebSpeechInput, TypedInput, SpeechOutput, cloudTts
 │   ├─ extract/       RuleExtractor, LlmExtractor, NumberParser, dictionary
 │   ├─ safety/        DangerRules
 │   ├─ store/         VisitStore, SyncQueue
@@ -88,6 +90,7 @@ speech -> transcript + confidence
 - One service, port `3000:3000`.
 - Builds and serves the app; starts with no `.env`.
 - `.env.example` lists optional `LLM_API_KEY` with a placeholder. If unset, the UI shows "LLM key not set, using offline extractor".
+- Optional `GEMINI_API_KEY` enables server-side spoken replies on devices with no regional voice. If unset, replies use device voices only.
 - Microphone access works on `localhost`, which is why the port mapping matters.
 
 ## Failure handling
@@ -98,4 +101,4 @@ speech -> transcript + confidence
 | Low confidence | Say "Awaaz saaf nahi aayi", retry twice, then tap fallback for that field |
 | No LLM key | Rule extractor, notice shown |
 | Offline | Save locally, badge "Waiting for network" |
-| No voice for a language | Show text and play a tone |
+| No local voice for a language | Try `/api/tts` (Gemini) when configured, then the browser's online TTS via `utterance.lang`; show text and play a tone only if all fail |

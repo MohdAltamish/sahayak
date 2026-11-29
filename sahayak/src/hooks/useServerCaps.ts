@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 export type ServerCaps = {
   llm: boolean;
   stt: boolean;
+  tts: boolean;
 };
 
-const DEFAULT_CAPS: ServerCaps = { llm: false, stt: false };
+const DEFAULT_CAPS: ServerCaps = { llm: false, stt: false, tts: false };
 
 let cachedCaps: ServerCaps | null = null;
 let inflight: Promise<ServerCaps> | null = null;
@@ -22,6 +23,7 @@ export async function getServerCaps(): Promise<ServerCaps> {
       const caps: ServerCaps = {
         llm: Boolean(data?.llm),
         stt: Boolean(data?.stt),
+        tts: Boolean(data?.tts),
       };
       cachedCaps = caps;
       return caps;

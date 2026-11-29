@@ -85,7 +85,7 @@ export async function extractVisit(input: ExtractInput): Promise<ExtractResult> 
 
   // 2. If offline or server LLM key is not configured, use offline extractor directly.
   const offline = input.offline || !navigator.onLine;
-  const caps = offline ? { llm: false, stt: false } : await getServerCaps();
+  const caps = offline ? { llm: false, stt: false, tts: false } : await getServerCaps();
 
   if (offline) {
     await enqueue('extract', {

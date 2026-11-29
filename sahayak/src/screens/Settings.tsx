@@ -317,17 +317,18 @@ export default function Settings() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="t-title-md text-ink">
-                Use cloud voice (sends audio to the provider)
+                Use cloud voice input (speech to text)
               </h2>
               <p className="t-body-md text-muted mt-0.5">
-                Off by default. Audio stays on device unless enabled and configured.
+                Off by default. Sends recordings to the speech provider for better
+                Indian-language transcription.
               </p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={Boolean(settings.cloud_voice)}
-              aria-label="Use cloud voice (sends audio to the provider)"
+              aria-label="Use cloud voice input (speech to text)"
               disabled={caps.loaded && !caps.stt}
               onClick={() => update({ cloud_voice: !settings.cloud_voice })}
               className={[
@@ -339,9 +340,24 @@ export default function Settings() {
             </button>
           </div>
 
+          <p className="t-body-md text-muted">
+            Spoken replies:{' '}
+            {caps.loaded
+              ? caps.tts
+                ? 'cloud voice ready on any device'
+                : 'device voices only'
+              : 'checking…'}
+          </p>
+
           {caps.loaded && !caps.stt && (
             <Notice tone="lavender" icon="info">
-              Key not set — using browser speech only.
+              Speech-to-text key not set — using browser listening only.
+            </Notice>
+          )}
+          {caps.loaded && !caps.tts && (
+            <Notice tone="lavender" icon="info">
+              Cloud speaking voice not set — replies use voices installed on this
+              device. Some regional voices may be missing.
             </Notice>
           )}
           {caps.loaded && !caps.llm && (
