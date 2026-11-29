@@ -120,9 +120,20 @@ export default function AppHeader({ lang: propLang, onSelectLang }: Props) {
           </button>
         </div>
 
-        {/* Col 2 — Centre: brand word-mark */}
-        <Link to="/" className="t-title-md text-ink text-center whitespace-nowrap">
-          Sahayak
+        {/* Col 2 — Centre: brand logo + word-mark */}
+        <Link
+          to="/"
+          className="t-title-md text-ink inline-flex items-center justify-center gap-2 whitespace-nowrap"
+        >
+          <img
+            src="/logo-mark.png"
+            alt=""
+            aria-hidden="true"
+            width={28}
+            height={28}
+            className="h-7 w-7 rounded-md shrink-0"
+          />
+          <span>Sahayak</span>
         </Link>
 
         {/* Col 3 — Right: sync pill · language · theme */}
