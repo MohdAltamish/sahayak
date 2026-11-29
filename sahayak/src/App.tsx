@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { Analytics } from '@vercel/analytics/react';
 
 import Onboarding from './screens/Onboarding';
 import Icon from './components/Icon';
@@ -115,6 +116,7 @@ export default function App() {
         </Route>
       </Routes>
       <SpeedInsights />
+      <Analytics />
     </>
   );
 }

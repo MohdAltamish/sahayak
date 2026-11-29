@@ -12,6 +12,7 @@
     "check:live": "node scripts/check-live.mjs"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "firebase": "^13.4.0",
     "i18next": "^23.15.1",
