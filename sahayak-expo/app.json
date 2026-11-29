@@ -14,10 +14,8 @@
     "android": {
       "package": "org.sahayak.asha",
       "adaptiveIcon": {
-        "backgroundColor": "#F6F4F0",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FDFBF7",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",
