@@ -389,7 +389,7 @@ Included screens and features:
 - **5 bottom tabs** (**Speak**, **Visits** with `Logged today` / `Due next`, **Assist** with `Chat` / `Live Voice` / `Transcribe` and regional chips, **People**, **Settings**) plus stack routes (`/record`, `/person/[id]`, `/report`, `/supervisor`).
 - **CareClose mobile UI**: 3-column header with brand logo, Firebase Google & Email Auth (`AuthSheet`), Light/Dark/System theme, stacked floating Chat + Voice quick bubbles, 1-tap ANM escalation (`AlertModal`), ANMOL/RCH CSV export, and custom padded Android Adaptive Icon (`assets/android-icon-foreground.png`).
 - **EAS Build ready**: `eas.json` defines `development`, `preview` (`.apk`), and `production` (`.aab`) profiles linked to EAS project `b016e518-25f6-4b84-a029-0f523c063c93`.
-- **Android APK download**: [Download Preview APK (expo.dev)](https://expo.dev/artifacts/eas/-QJPHPE2wyc38yDJGAcmU0Fukw1RfKyKDG5nfgYPgnI.apk) · [Expo Build Page](https://expo.dev/accounts/mohd-altamish/projects/sahayak-app/builds/d558f1f2-65f9-4ef2-ae75-d3410677d8fe) · [GitHub Releases](https://github.com/MohdAltamish/sahayak/releases)
+- **Android APK download**: [Download Preview APK (expo.dev)](https://expo.dev/artifacts/eas/-QJPHPE2wyc38yDJGAcmU0Fukw1RfKyKDG5nfgYPgnI.apk) · [Expo Build Page](https://expo.dev/accounts/mohd-altamish/projects/sahayak-app/builds/144ad907-bdf0-4807-b454-67a4c9a37e72) · [GitHub Releases](https://github.com/MohdAltamish/sahayak/releases)
 
 ```bash
 cd sahayak-expo

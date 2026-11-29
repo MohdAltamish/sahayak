@@ -75,7 +75,7 @@ npx expo-doctor
 
 ## Build an installable Android APK (EAS)
 
-- **Latest Preview APK:** [Download APK (expo.dev)](https://expo.dev/artifacts/eas/-QJPHPE2wyc38yDJGAcmU0Fukw1RfKyKDG5nfgYPgnI.apk) · [Build Details](https://expo.dev/accounts/mohd-altamish/projects/sahayak-app/builds/d558f1f2-65f9-4ef2-ae75-d3410677d8fe)
+- **Latest Preview APK:** [Download APK (expo.dev)](https://expo.dev/artifacts/eas/-QJPHPE2wyc38yDJGAcmU0Fukw1RfKyKDG5nfgYPgnI.apk) · [Build Details](https://expo.dev/accounts/mohd-altamish/projects/sahayak-app/builds/144ad907-bdf0-4807-b454-67a4c9a37e72)
 
 ```bash
 npx eas-cli@latest login
