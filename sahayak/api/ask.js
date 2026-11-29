@@ -241,21 +241,31 @@ async function callGemini(systemPrompt, history, userPrompt, env) {
   let lastStatus = 0;
   for (const model of modelsToTry) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: { temperature: 0.2 },
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() ?? '';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: {
+            temperature: 0.2,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() ?? '';
+      }
+      lastStatus = res.status;
+      if (res.status !== 404) break;
+    } finally {
+      clearTimeout(timer);
     }
-    lastStatus = res.status;
-    if (res.status !== 404) break;
   }
   throw new Error(`Gemini HTTP ${lastStatus}`);
 }
@@ -270,21 +280,28 @@ async function callLLM(systemPrompt, history, userPrompt, env) {
     ...history.map((h) => ({ role: h.role, content: h.content })),
     { role: 'user', content: userPrompt },
   ];
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.LLM_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: env.LLM_MODEL,
-      temperature: 0.2,
-      messages,
-    }),
-  });
-  if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
-  const data = await res.json();
-  return data?.choices?.[0]?.message?.content?.trim() ?? '';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.LLM_API_KEY}`,
+      },
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        model: env.LLM_MODEL,
+        temperature: 0.2,
+        messages,
+      }),
+    });
+    if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content?.trim() ?? '';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function isVisitSummaryQuery(q) {
