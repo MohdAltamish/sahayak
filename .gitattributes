@@ -1,0 +1,6 @@
+# Normalise line endings for text files
+* text=auto
+*.sh text eol=lf
+*.woff2 binary
+*.png binary
+*.webp binary
