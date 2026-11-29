@@ -1,50 +1,51 @@
-# Sahayak (Expo app)
+# Sahayak (Expo Android App)
 
-Offline-first, voice-first visit logger and danger-sign checker for ASHA workers, built with
-Expo SDK 58 (React Native 0.88, Expo Router). It is the mobile version of the web app in
-`../sahayak` and talks to the same `/api/*` backend.
+> *"Built so a village health worker can speak a 30-second visit note at any doorstep — even with zero signal — and never lose a critical danger sign to late-night paperwork."*
 
-Everything important works with no network: extraction rules, danger rules, the visit planner,
-and storage (SQLite on the phone). The server adds LLM extraction, Assist answers, audio
-transcription and sync.
+Offline-first, voice-first visit logger and danger-sign checker for ASHA workers, built with **Expo SDK 58** (React Native 0.88, Expo Router, `expo-sqlite`, `expo-audio`, `expo-speech`). It is the native mobile companion to the web app in `../sahayak` and connects to the same `/api/*` backend (local `node server.mjs` or deployed Vercel URL).
 
-## Screens
+Everything critical runs **100% offline** on the phone: keyword/number extraction, deterministic `RED` / `AMBER` / `GREEN` danger rules, daily priority planner, regional offline Q&A fallback, and local SQLite persistence. Connecting a Sahayak server unlocks live Gemini Assist, Live Voice replies, audio transcription, and visit sync.
+
+## Screens & Features
 
 | Route | Screen |
 |---|---|
-| `/` (tab) | Speak: record or type a visit, review, danger check, confirm and save |
-| `/visits` (tab) | Today's visits and the due-visit plan |
-| `/assist` (tab) | Assist chat and audio transcription |
-| `/people` (tab) | People register |
-| `/settings` (tab) | Server address, voice language and speed, cloud voice, theme, sign-in, data |
-| `/record` | Form-based visit entry (prefill from a note, live danger check) |
-| `/person/[id]` | Person profile, due items, referrals, vaccines, visit history |
-| `/report` | Counts by period, visit type and referral status; share as text |
-| `/supervisor` | Flagged cases (red first) for today or the last 7 days |
+| `/` (tab) | **Speak**: record via `expo-audio` or type/tap a demo note, review & edit, run danger check, hear `expo-speech` readback, confirm & save |
+| `/visits` (tab) | **Visits**: `Logged today` voice records & `Due next` priority queue (`buildPlan`) |
+| `/assist` (tab) | **Assist**: 3 modes — **Chat** (`General`/`Fast` + citations + speak aloud), **Live Voice** (spoken Q&A turns), and **Transcribe** — with `हिंदी`, `मराठी`, `தமிழ்`, `తెలుగు`, `English` chips |
+| `/people` (tab) | **People**: searchable household register, add person modal, and `Follow-ups` link |
+| `/settings` (tab) | **Settings**: Sahayak server URL (`Save & test` / `Reset`), voice language & speed, cloud voice toggle, Light/Dark/System theme, Monthly report, data wipe |
+| `/record` | Guided visit form (prefill from transcript or planned visit, live safety triage) |
+| `/person/[id]` | Person profile, due items, referrals, vaccines, visit history, 1-tap call |
+| `/report` | Monthly stats & shareable WhatsApp/PHC text report |
+| `/supervisor` | Pending & completed follow-up referral register |
+
+Also included across tabs: unified 3-column header (Account/Sign-in · Sahayak logo & title · Sync · Language · Theme), optional Firebase Email Sign-In, stacked bottom-right **Assist** and **Speak** floating quick bubbles, and custom Sahayak Android Adaptive Icon assets.
 
 ## Run it on your phone (Expo Go)
 
-1. Install Expo Go (SDK 58) on the phone. Connect the phone and the computer to the same Wi-Fi.
-2. Start the backend in another terminal:
-   ```bash
-   cd ../sahayak
-   npm install
-   node server.mjs        # listens on 0.0.0.0:3000, keyless mode by default
-   ```
-3. Point the app at the computer's Wi-Fi address in `.env.local`:
-   ```bash
-   ipconfig getifaddr en0                     # macOS; prints e.g. 192.168.0.101
-   EXPO_PUBLIC_SAHAYAK_API_URL=http://192.168.0.101:3000
-   ```
-   You can also change it in the app under Settings → Sahayak server (this overrides the env value).
-4. Start the app and scan the QR code:
+1. Install Expo Go (SDK 58) on your phone.
+2. Point `EXPO_PUBLIC_SAHAYAK_API_URL` at Vercel or a local server (optional — offline features work with none).
+3. Start Expo and scan the QR code:
    ```bash
    npm install
    npx expo start -c
    ```
 
-Restart with `-c` after editing `.env.local`. `EXPO_PUBLIC_*` values are compiled into the app,
-so never put secret keys there. LLM and speech keys belong in the server's `.env.local`.
+## Connect to Vercel or Local Server
+
+In `.env.local` (git-ignored, `EXPO_PUBLIC_*` only — **never put `GEMINI_API_KEY` here**):
+
+```bash
+# Option A: deployed Vercel backend (works anywhere on 4G/Wi-Fi)
+EXPO_PUBLIC_SAHAYAK_API_URL=https://sahayak-apx.vercel.app
+
+# Option B: local laptop server on same Wi-Fi (run `node server.mjs` in ../sahayak)
+# ipconfig getifaddr en0
+EXPO_PUBLIC_SAHAYAK_API_URL=http://192.168.0.103:3000
+```
+
+You can override or reset this anytime inside the app under **Settings → Sahayak server**. Restart Expo with `npx expo start -c` after editing `.env.local`.
 
 ### Voice recording
 

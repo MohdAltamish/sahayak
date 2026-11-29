@@ -12,25 +12,34 @@ Built for the **India Runs on Voice** hackathon (Scaler x Wispr Flow), Round 2, 
 
 ## Contents
 
-1. [The problem](#the-problem)
-2. [Quick start](#quick-start)
-3. [Try it without a microphone](#try-it-without-a-microphone)
-4. [Demo script](#demo-script)
-5. [How a visit works](#how-a-visit-works)
-6. [Features](#features)
-7. [Danger rules](#danger-rules)
-8. [Architecture](#architecture)
-9. [Configuration](#configuration)
-10. [API](#api)
-11. [Tests](#tests)
-12. [Safety and privacy](#safety-and-privacy)
-13. [Status: what is verified and what is not](#status-what-is-verified-and-what-is-not)
-14. [What is new in Round 2](#what-is-new-in-round-2)
-15. [Mobile app (in progress)](#mobile-app-in-progress)
-16. [Project layout](#project-layout)
-17. [Docs](#docs)
-18. [Not built](#not-built)
-19. [Contributing, security and license](#contributing-security-and-license)
+1. [Backstory](#backstory)
+2. [The problem](#the-problem)
+3. [Quick start](#quick-start)
+4. [Try it without a microphone](#try-it-without-a-microphone)
+5. [Demo script](#demo-script)
+6. [How a visit works](#how-a-visit-works)
+7. [Features](#features)
+8. [Danger rules](#danger-rules)
+9. [Architecture](#architecture)
+10. [Configuration](#configuration)
+11. [API](#api)
+12. [Tests](#tests)
+13. [Safety and privacy](#safety-and-privacy)
+14. [Status: what is verified and what is not](#status-what-is-verified-and-what-is-not)
+15. [What is new in Round 2](#what-is-new-in-round-2)
+16. [Mobile app (`sahayak-expo`)](#mobile-app-sahayak-expo)
+17. [Project layout](#project-layout)
+18. [Docs](#docs)
+19. [Not built](#not-built)
+20. [Contributing, security and license](#contributing-security-and-license)
+
+---
+
+## Backstory
+
+Sahayak grew out of a simple late-night scene repeated across thousands of Indian villages: an ASHA worker sitting under a dim bulb after visiting ten homes, copying scribbled paper notes into a rigid English mobile form while dinner waits. Important danger signs — a mother's headache and swelling at 32 weeks, a newborn breathing too fast on day 7 — live on loose scraps of paper until someone has time to type them in.
+
+Work began on a baseline React + rules-engine web prototype in October 2026 (`sahayak/`), focused on proving deterministic danger-sign checks could run offline without touching an AI model. For Round 2 of **India Runs on Voice** (Scaler x Wispr Flow), we rebuilt the interface into the voice-first CareClose experience: hands-free spoken capture in five regional languages, single-field spoken corrections, regional AI Q&A and Live Voice assistance, and a companion **Expo Android app (`sahayak-expo/`)** powered by SQLite and the exact same offline clinical safety engine.
 
 ---
 
@@ -184,15 +193,15 @@ Rules that never bend:
 - Today's visits list with flagged cases on top, a sync badge on every row, and a **Clear all data** action.
 - Mock sync to `/api/sync` with a **Waiting for network** or **Synced** badge.
 
-**Around the core** (carried over from the earlier baseline, see [What is new](#what-is-new-in-round-2))
-- People and household records, a visit planner, a monthly report, and a supervisor view.
-- An **Ask** screen with chat (answers only from a small built-in guideline knowledge base and refuses dose or medicine questions), a live voice call mode, and audio file transcription. Live voice and transcription use your server keys when set.
-- Optional sign-in with Firebase Auth (Google or email). Off unless configured.
-- Light and dark themes following the CareClose design system.
+**Seamless CareClose workflow & tools**
+- Unified 3-column header across every route: left **Sign-in / Profile** pill (optional Firebase Auth with Google redirect fallback & Email), centered **Sahayak** logo + brand mark, right **Sync** pill · **Language switcher** (`hi`, `mr`, `ta`, `te`, `en`) · **Theme toggle** (Light / Dark / System).
+- 5-tab navigation (**Speak**, **Visits**, **Assist**, **People**, **Settings**) plus stacked bottom-right quick bubbles for **AI Assist** and **Voice Record**.
+- Tools integrated cleanly where ASHAs work: **Visits** toggles between `Logged today` and `Due next` (priority planner), **People** links directly to the **Follow-ups** referral register, and **Settings** houses **Monthly report** export and data controls.
+- **Sahayak Assist (`/ask`)**: 3 modes — **Chat** (`General` / `Fast` with curated knowledge citations and `Speak` read-aloud, refusing dose/prescription queries), **Live Voice**, and **Transcribe** — with curated regional offline fallbacks in all 5 languages.
 
 **Platform**
-- Installable PWA with an offline app shell. The `/api/*` routes are never cached.
-- Fonts are self-hosted (no CDN requests). No analytics, no third-party scripts.
+- Installable PWA with an offline app shell (custom Sahayak logo, favicons, and `192×192` / `512×512` icons). The `/api/*` routes are never cached.
+- Vercel serverless deployment (`vercel.json` bundles `src/knowledge/**` with `/api/ask`), self-hosted Sen and DM Mono fonts, and Vercel Analytics / Speed Insights when deployed.
 
 ---
 
@@ -269,8 +278,8 @@ Everything is **optional**. The app starts with no `.env`. Copy `sahayak/.env.ex
 |---|---|
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | LLM extraction and Ask (any OpenAI-compatible endpoint). All three are needed |
 | `STT_MODEL` | Whisper model name for opt-in cloud transcription (default `whisper-large-v3`). Uses the `LLM_BASE_URL` and `LLM_API_KEY` pair |
-| `GEMINI_API_KEY` | Gemini for Ask, live voice and transcription (optional `GEMINI_MODEL`, `GEMINI_STT_MODEL`) |
-| `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` | Google and email sign-in |
+| `GEMINI_API_KEY` | Gemini for Ask, Live Voice, and audio transcription (`GEMINI_MODEL` and `GEMINI_STT_MODEL` default to `gemini-3.8-flash` with `404` fallback and an 8s timeout guard) |
+| `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` | Optional Firebase Auth (served via `/api/auth-config`; `VITE_FIREBASE_*` optional for local Vite dev) |
 | `PORT` | Server port (default `3000`) |
 
 Without keys, `/api/health` returns `{"llm":false,"stt":false}` and `/api/auth-config` returns `{"configured":false}`. Each keyed feature shows a "key not set" message instead of failing.
@@ -301,15 +310,14 @@ All routes are in `sahayak/api/` and served at `/api/<name>`. Responses never co
 
 ```bash
 cd sahayak/sahayak
-npm test            # vitest run
+npm test            # vitest run (19 files, 113 tests)
+npm run eval        # 30 benchmark transcripts offline danger-sign check
 npm run build       # tsc -b && vite build
 ```
 
-Coverage areas: danger rules (139/89 does not fire, 140/90 fires, missing BP, every group, normal visit), number parser (garbage returns `null`), extractor (name never altered, unmentioned fields stay empty), intent parsing and correction (only one field changes), the voice state machine (an unconfirmed draft never saves), read-back, speech helpers, offline store, sync queue, the UI primitives, and a server startup test that boots `server.mjs` with an empty environment.
+Coverage areas: danger rules (139/89 does not fire, 140/90 fires, missing BP, every group, normal visit), number parser (garbage returns `null`), extractor (name never altered, unmentioned fields stay empty), intent parsing and correction (only one field changes), the voice state machine (an unconfirmed draft never saves), read-back, speech helpers, offline store, sync queue, UI primitives, `/api/ask` dosing refusal and LLM proxy tests, and a `server.mjs` startup test with `SAHAYAK_SKIP_ENV_FILE=1`.
 
-Last run on the author's machine: **110 of 113 tests passed**. The three that did not pass are the server tests (`tests/startup.test.mjs`, `tests/ask.test.mjs`). They need to open a local port, which the sandbox used for that run blocked (`listen EPERM`). That is an environment limit, not a known code failure. Run them on your machine to confirm.
-
-`npm run eval` runs the offline rule engine over `eval/transcripts.json` and checks danger-sign recall.
+Last verified run on local macOS: **19 of 19 test files passed (113 of 113 tests)**, **`npm run eval` passed (all 30 benchmark transcripts)**, and **`npm run build` (`tsc -b && vite build`) passed**.
 
 ---
 
@@ -338,8 +346,10 @@ Checked while writing this README:
 |---|---|
 | `tsc -b` (type check) | Passed |
 | `vite build` (production build and PWA) | Passed |
-| Unit and integration tests | 110 of 113 passed, 3 blocked by the sandbox (see [Tests](#tests)) |
-| Secret scan of tracked files for common key patterns | None found. Only `.env.example` is tracked |
+| Unit & integration tests (`npm test`) | **19 test files, 113 tests passed** |
+| Safety recall eval (`npm run eval`) | **30 / 30 benchmark transcripts passed** |
+| Expo mobile checks (`sahayak-expo`: `npm run check`) | **16 Jest suites, 115 tests passed; `tsc --noEmit` & `expo lint` 0 errors** |
+| Secret scan of tracked files for common key patterns | None found. Only `.env.example` is tracked (`.env.local` is git-ignored) |
 
 **Not verified yet. Please check before you submit:**
 
@@ -357,28 +367,32 @@ Be clear about provenance. The repository's git history is a **single initial co
 
 **Existing before Round 2 (baseline, files dated 10 Oct 2026):** the React, Vite, Tailwind, IndexedDB and PWA shell, `src/rules/dangerSigns.ts`, `src/rules/engine.ts`, `src/ai/redact.ts`, the planner, People, Ask, Report and Supervisor screens, and the Vercel-style `api/*.js` handlers.
 
-**Built for Round 2:**
-- `server.mjs`, `Dockerfile`, `docker-compose.yml`, `/api/health`, `/api/sync`, keyless detection (`useServerCaps`), and the opt-in cloud voice guard.
-- The hands-free voice loop: `src/voice/*`, `src/speech/*`, `src/screens/VoiceHome.tsx`.
-- Extraction: `numberParser.ts`, `healthDictionary.ts`, `voiceExtract.ts`, `inferVisitType.ts`, `mergeLlmExtraction.ts`.
-- Safety: `src/safety/voiceDanger.ts` (fail-safe visit type handling and universal rules).
-- Marathi and Tamil voice support, noise handling, and the tap fallback.
-- `VisitsToday.tsx`, the offline store and the sync queue.
-- The CareClose redesign (`src/ui/*`, tokens, self-hosted Sen font), the Ask assist screens, and optional Firebase auth.
+- **Updated for Round 2 & continuous deployment:**
+  - `server.mjs`, `Dockerfile`, `docker-compose.yml`, `/api/health`, `/api/sync`, `/api/auth-config`, keyless capability detection (`useServerCaps`), and `SAHAYAK_SKIP_ENV_FILE=1` test support.
+  - The hands-free voice loop: `src/voice/*`, `src/speech/*`, `src/screens/VoiceHome.tsx`, `src/screens/RecordVisit.tsx`, `src/screens/ReviewVisit.tsx`.
+  - Extraction: `numberParser.ts`, `healthDictionary.ts`, `voiceExtract.ts`, `inferVisitType.ts`, `mergeLlmExtraction.ts`.
+  - Safety: `src/safety/voiceDanger.ts` (fail-safe visit type handling and universal rules) and `api/ask.js` (Vercel `includeFiles: "src/knowledge/**"`, `gemini-3.8-flash` default, `8s` timeout guard, and regional offline fallback).
+  - CareClose redesign (`src/ui/*`, Light/Dark theme tokens, unified 3-column `AppHeader`, stacked floating Chat + Voice FABs, integrated **Visits** / **People** / **Settings** workflows, and custom brand logo/icons).
+  - Companion `sahayak-expo/` Expo SDK 58 Android app with SQLite storage, Firebase Email Auth, 3-mode Assist (**Chat**, **Live Voice**, **Transcribe**), and EAS APK build configuration.
 
 ---
 
-## Mobile app (in progress)
+## Mobile app (`sahayak-expo`)
 
-`sahayak-expo/` is an early **Expo / React Native** port (Expo SDK 58, Expo Router, NativeWind). It reuses the platform-independent logic (extraction, danger rules, voice state machine, i18n) and targets a native Android build through EAS (`eas.json` has development, preview APK and production profiles). It is **work in progress**: native speech input is a stub and the screens are not built yet. It is not part of the Docker build and is not needed to run or judge the web app.
+`sahayak-expo/` is the **Expo / React Native Android app** (Expo SDK 58, React Native 0.88, Expo Router, `expo-sqlite`, `expo-audio`, `expo-speech`). It reuses Sahayak's offline clinical rules, extractors, safety danger engine, planner, and voice state machine locally on the phone, and connects optionally to your deployed Vercel or local `/api/*` backend for Gemini Assist, transcription, and sync.
+
+Included screens and features:
+- **5 bottom tabs** (**Speak**, **Visits** with `Logged today` / `Due next`, **Assist** with `Chat` / `Live Voice` / `Transcribe` and regional chips, **People**, **Settings**) plus stack routes (`/record`, `/person/[id]`, `/report`, `/supervisor`).
+- **CareClose mobile UI**: 3-column header with brand logo, Firebase Email Auth (`AuthSheet`), Light/Dark/System theme, stacked floating Chat + Voice quick bubbles, and custom padded Android Adaptive Icon (`assets/android-icon-foreground.png`).
+- **EAS Build ready**: `eas.json` defines `development`, `preview` (`.apk`), and `production` (`.aab`) profiles linked to EAS project `b016e518-25f6-4b84-a029-0f523c063c93`.
 
 ```bash
 cd sahayak-expo
 npm install
-npx expo start
+npx expo start -c
 ```
 
-Its `.env.local` (Firebase and API URL values) is git-ignored. Do not commit it.
+See [sahayak-expo/README.md](sahayak-expo/README.md) for Expo Go LAN vs Vercel backend configuration and EAS APK build steps. Its `.env.local` (`EXPO_PUBLIC_*` only — never `GEMINI_API_KEY`) is git-ignored.
 
 ---
 
