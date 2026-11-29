@@ -4,9 +4,11 @@ import { getApp, getApps, initializeApp, type FirebaseApp } from '@firebase/app'
 import {
   createUserWithEmailAndPassword,
   getAuth,
+  GoogleAuthProvider,
   initializeAuth,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -212,6 +214,37 @@ export async function ensureAuthInitialized(): Promise<void> {
   })();
 
   return initPromise;
+}
+
+export function getGoogleClientIds(): {
+  webClientId?: string;
+  androidClientId?: string;
+  iosClientId?: string;
+  configured: boolean;
+} {
+  const webClientId = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim() || undefined;
+  const androidClientId =
+    (process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '').trim() || undefined;
+  const iosClientId = (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '').trim() || undefined;
+  return {
+    webClientId,
+    androidClientId,
+    iosClientId,
+    configured: Boolean(webClientId || androidClientId || iosClientId),
+  };
+}
+
+export async function signInWithGoogleIdToken(idToken: string): Promise<void> {
+  await ensureAuthInitialized();
+  if (!authInstance) {
+    throw new Error('Firebase is not configured. Check EXPO_PUBLIC_FIREBASE_* or Sahayak server.');
+  }
+  try {
+    const cred = GoogleAuthProvider.credential(idToken);
+    await signInWithCredential(authInstance, cred);
+  } catch (err) {
+    throw new Error(mapFirebaseAuthError(err));
+  }
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {
