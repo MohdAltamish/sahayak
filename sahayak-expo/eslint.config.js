@@ -17,5 +17,7 @@ module.exports = defineConfig([
   {
     files: ['jest.setup.js', '**/*.test.ts', '**/*.test.tsx'],
     languageOptions: { globals: { jest: 'readonly' } },
+    // Tests re-require modules after jest.resetModules().
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 ]);

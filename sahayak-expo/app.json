@@ -7,11 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F6F4F0"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "org.sahayak.asha"
@@ -36,7 +31,26 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6F4F0",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#1B1C1A"
+          }
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Sahayak to record visit notes so they can be transcribed."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

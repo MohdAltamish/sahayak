@@ -6,6 +6,7 @@ import { ensureInitialDemoVillage } from '../demo/demoVillage';
 import { I18nProvider } from '../i18n';
 import { ensureAuthInitialized } from '../store/firebaseAuth';
 import { LanguageProvider } from '../store/language';
+import { loadVoicePrefs } from '../store/preferences';
 import { ThemeProvider, useTheme } from '../theme/tokens';
 
 function RootNavigator() {
@@ -14,6 +15,7 @@ function RootNavigator() {
   useEffect(() => {
     void ensureInitialDemoVillage();
     void ensureAuthInitialized();
+    void loadVoicePrefs();
   }, []);
 
   return (
