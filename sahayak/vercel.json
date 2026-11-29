@@ -5,7 +5,8 @@
   "framework": "vite",
   "functions": {
     "api/*.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "src/knowledge/**"
     }
   },
   "rewrites": [

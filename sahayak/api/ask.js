@@ -17,7 +17,8 @@
 // ------------------------------------------------------------------
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { formatVisitSummaryGuidance, getRegionalOfflineGuidance } from './regionalGuidance.js';
 
@@ -103,9 +104,11 @@ function loadDocs() {
 
   // Look for the knowledge folder in a few possible locations so
   // this works both locally and on Vercel.
+  const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     join(process.cwd(), 'src', 'knowledge'),
     join(process.cwd(), '..', 'src', 'knowledge'),
+    join(here, '..', 'src', 'knowledge'),
   ];
 
   let dir = null;
@@ -222,8 +225,11 @@ const LANGUAGE_NAME = {
 };
 
 async function callGemini(systemPrompt, history, userPrompt, env) {
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+  const primary = env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const modelsToTry = primary === 'gemini-3.8-flash'
+    ? ['gemini-3.8-flash', 'gemini-2.5-flash']
+    : [primary, 'gemini-3.8-flash'];
+
   const contents = [
     ...history.map((h) => ({
       role: h.role === 'assistant' ? 'model' : 'user',
@@ -231,18 +237,27 @@ async function callGemini(systemPrompt, history, userPrompt, env) {
     })),
     { role: 'user', parts: [{ text: userPrompt }] },
   ];
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: { temperature: 0.2 },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-  const data = await res.json();
-  return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() ?? '';
+
+  let lastStatus = 0;
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature: 0.2 },
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() ?? '';
+    }
+    lastStatus = res.status;
+    if (res.status !== 404) break;
+  }
+  throw new Error(`Gemini HTTP ${lastStatus}`);
 }
 
 async function callLLM(systemPrompt, history, userPrompt, env) {
@@ -400,7 +415,8 @@ Answer now.`;
       sources: contextDocs.map((m) => m.source),
       mode: 'llm',
     });
-  } catch {
+  } catch (err) {
+    console.error('[api/ask] LLM fallback:', err?.message || err);
     if (visitContext && isVisitSummaryQuery(question)) {
       return res.status(200).json({
         answer: formatVisitSummaryGuidance(visitContext, language),

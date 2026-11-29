@@ -79,7 +79,7 @@ export default async function handler(req, res) {
 
   try {
     if (geminiKey && (!base || !key)) {
-      const geminiModel = process.env.GEMINI_STT_MODEL || 'gemini-2.5-flash';
+      const geminiModel = process.env.GEMINI_STT_MODEL || 'gemini-3.8-flash';
       const r = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
         {
