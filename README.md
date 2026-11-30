@@ -16,26 +16,44 @@ Built for the **India Runs on Voice** hackathon (Scaler x Wispr Flow), Round 2, 
 
 ## Contents
 
-1. [Backstory](#backstory)
-2. [The problem](#the-problem)
-3. [Quick start](#quick-start)
-4. [Try it without a microphone](#try-it-without-a-microphone)
-5. [Demo script](#demo-script)
-6. [How a visit works](#how-a-visit-works)
-7. [Features](#features)
-8. [Danger rules](#danger-rules)
-9. [Architecture](#architecture)
-10. [Configuration](#configuration)
-11. [API](#api)
-12. [Tests](#tests)
-13. [Safety and privacy](#safety-and-privacy)
-14. [Status: what is verified and what is not](#status-what-is-verified-and-what-is-not)
-15. [What is new in Round 2](#what-is-new-in-round-2)
-16. [Mobile app (`sahayak-expo`)](#mobile-app-sahayak-expo)
-17. [Project layout](#project-layout)
-18. [Docs](#docs)
-19. [Not built](#not-built)
-20. [Contributing, security and license](#contributing-security-and-license)
+1. [Screenshots](#screenshots)
+2. [Backstory](#backstory)
+3. [The problem](#the-problem)
+4. [Quick start](#quick-start)
+5. [Try it without a microphone](#try-it-without-a-microphone)
+6. [Demo script](#demo-script)
+7. [How a visit works](#how-a-visit-works)
+8. [Working flow diagram](#working-flow-diagram)
+9. [Features](#features)
+10. [Danger rules](#danger-rules)
+11. [Architecture](#architecture)
+12. [Configuration](#configuration)
+13. [API](#api)
+14. [Tests](#tests)
+15. [Safety and privacy](#safety-and-privacy)
+16. [Status: what is verified and what is not](#status-what-is-verified-and-what-is-not)
+17. [What is new in Round 2](#what-is-new-in-round-2)
+18. [Mobile app (`sahayak-expo`)](#mobile-app-sahayak-expo)
+19. [Project layout](#project-layout)
+20. [Docs](#docs)
+21. [Not built](#not-built)
+22. [Contributing, security and license](#contributing-security-and-license)
+
+---
+
+## Screenshots
+
+| Speak (Voice Home) | Visits & In-App Alert |
+|---|---|
+| ![Speak home screen](docs/screenshots/01-speak-home.png)<br/>Hands-free voice capture with quick-type fallback and sample phrase chips. | ![Visits and urgent alert banner](docs/screenshots/02-visits-alert.jpg)<br/>Due visits queue with the persistent urgent alert banner and 1-tap **Notify Patient** / **Alert ANM** actions. |
+
+| Sahayak Assist (AI Q&A) | People Registry |
+|---|---|
+| ![Sahayak Assist chat](docs/screenshots/03-assist-chat.jpg)<br/>Grounded Chat, Live Voice, and Transcribe across 5 languages with regional TTS playback. | ![People registry](docs/screenshots/04-people-registry.png)<br/>Village registry filtered by Pregnant, Newborns, Under 5, and Overdue follow-ups. |
+
+| Monthly Report | Settings |
+|---|---|
+| ![Monthly report and ANMOL export](docs/screenshots/05-monthly-report.png)<br/>Monthly visit summary, alert counts, ASHA incentive tracker, and ANMOL/RCH CSV export. | ![Settings screen](docs/screenshots/06-settings.png)<br/>Firebase sign-in, language switcher, Light/Dark/System theme, and demo village loader. |
 
 ---
 
@@ -175,6 +193,26 @@ Rules that never bend:
 - **Patient names are never autocorrected.** They are read back for correction.
 - **Correcting one field changes only that field.**
 - **The mic does not listen while the app is speaking.**
+
+---
+
+## Working flow diagram
+
+```mermaid
+flowchart TD
+    A["ASHA speaks or types visit (hi / mr / ta / te / en)"] --> B["Speech Input + NumberParser + HealthDictionary"]
+    B --> C["Rule Extractor (name, age/month, vitals, symptoms, medicines)"]
+    C --> D["Deterministic Danger Rules Engine (Red / Amber / Green)"]
+    D --> E["Read-back & Confirm ('Sahi hai?')"]
+    E -->|"Correction ('nahi, BP 140/90')"| C
+    E -->|"Confirmed ('haan' / Yes, save)"| F["Save Locally (IndexedDB on Web / SQLite on Android)"]
+    F --> G{"Danger or Warning?"}
+    G -->|"Red / Amber"| H["AlertScreen / AlertModal + In-App Banner"]
+    H --> I["1-Tap Notify Patient (In-App, WhatsApp, SMS) + Alert ANM / Call 108"]
+    G -->|"Green"| J["Visits Queue + Monthly Report & ANMOL CSV"]
+    K["Sahayak Assist (Chat / Live Voice)"] --> L["/api/ask (OpenRouter auto -> free fallback) or Local Knowledge"]
+    L --> M["/api/tts (Keyless Regional MP3 / Gemini WAV) -> Play Aloud"]
+```
 
 ---
 
@@ -410,28 +448,35 @@ See [sahayak-expo/README.md](sahayak-expo/README.md) for Expo Go LAN vs Vercel b
 ├─ .env.example               optional keys, placeholders only
 ├─ .github/                   pull request and bug report templates
 ├─ docs/                      spec, architecture, safety, tickets, testing, pitch, design system
+│  └─ screenshots/            UI screenshots embedded in README.md
 ├─ sahayak/                   the web app (this is what Docker runs)
 │  ├─ Dockerfile, docker-compose.yml, server.mjs
 │  ├─ .env.example            optional keys, placeholders only
-│  ├─ api/                    health, sync, extract, transcribe, ask, message, auth-config
+│  ├─ api/                    health, sync, extract, transcribe, ask, tts, message, auth-config
 │  ├─ public/                 icons, self-hosted fonts
 │  ├─ eval/, scripts/         offline rule evaluation, live check script
-│  ├─ tests/                  server startup and Ask tests
+│  ├─ tests/                  server startup, Ask, and TTS tests
 │  └─ src/
 │     ├─ voice/               state machine, intents, spoken lines, read-back, languages
-│     ├─ speech/              WebSpeechInput, TypedInput, SpeechOutput
+│     ├─ speech/              WebSpeechInput, TypedInput, SpeechOutput, cloudTts
 │     ├─ extract/             numberParser, healthDictionary, voiceExtract, inferVisitType
-│     ├─ safety/              voiceDanger
+│     ├─ safety/              voiceDanger, anmAlert, patientNotify
 │     ├─ rules/               dangerSigns, engine, offline extractor, vocabulary
 │     ├─ store/               voiceVisits, syncQueue, theme, firebaseAuth
 │     ├─ db/                  IndexedDB schema
-│     ├─ ai/                  client, redaction, schemas
+│     ├─ ai/                  client, openAiCompat (OpenRouter auto-fallback), redaction, schemas
 │     ├─ ui/                  Button, Card, StatusPill, Notice, AlertScreen, MicButton2, ...
 │     ├─ screens/             VoiceHome, VisitsToday, People, Ask, Settings, Report, ...
-│     ├─ components/          layout, nav, assist (chat, live voice, transcribe)
+│     ├─ components/          layout, nav, InAppAlertBanner, assist (chat, live voice, transcribe)
+│     ├─ demo/                clean 6-household / 11-patient demoVillage loader
 │     ├─ i18n/                en, hi, te UI strings
 │     └─ knowledge/           9 curated MoHFW/NHM guideline files for Ask
-└─ sahayak-expo/              Expo SDK 58 Android & web companion app (SQLite, Firebase Google/Email Auth)
+└─ sahayak-expo/              Expo SDK 58 Android & web companion app
+   ├─ app.json, eas.json      Android APK/AAB build config
+   └─ src/
+      ├─ app/                 Expo Router tabs (Speak, Visits, Assist, People, Settings) & stack screens
+      ├─ safety/              voiceDanger, anmAlert, patientNotify (In-App, WhatsApp, SMS)
+      ├─ extract/, rules/, voice/, speech/, store/, db/, demo/, components/
 ```
 
 ---

@@ -1,8 +1,25 @@
-import React, { useEffect } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  Vibration,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Result } from '../rules/engine';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
+import {
+  buildPatientAlertMessage,
+  buildPatientSmsUrl,
+  buildPatientWhatsAppUrl,
+  findPatientPhone,
+  sendPatientInAppNotification,
+} from '../safety/patientNotify';
 import { speak, stopSpeaking } from '../speech/SpeechOutput';
 import { useTheme } from '../theme/tokens';
 import { toUiLang, type VoiceLang } from '../voice/langs';
@@ -33,6 +50,23 @@ export function AlertModal({
   const redTriggers = (result?.triggers ?? []).filter((t) => t.level === 'red');
   const displayName = patientName.trim() || 'Patient';
   const spokenWarning = SPOKEN_LINES[lang].danger;
+  const [patientPhone, setPatientPhone] = useState(phone || '');
+  const [patientNotified, setPatientNotified] = useState(false);
+
+  useEffect(() => {
+    setPatientNotified(false);
+    if (phone) {
+      setPatientPhone(phone);
+      return;
+    }
+    let active = true;
+    void findPatientPhone(patientName).then((p) => {
+      if (active && p) setPatientPhone(p);
+    });
+    return () => {
+      active = false;
+    };
+  }, [patientName, phone, visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -43,12 +77,33 @@ export function AlertModal({
     };
   }, [visible, spokenWarning, lang]);
 
+  const reasons = redTriggers.map((t) => t.label[uiLang] || t.label.en);
   const slip = buildAnmAlertSlip({
     patientName: displayName,
-    reasons: redTriggers.map((t) => t.label[uiLang] || t.label.en),
+    reasons,
     symptomsSummary,
     bp,
   });
+  const patientMsg = buildPatientAlertMessage({
+    patientName: displayName,
+    reasons,
+    level: 'red',
+    lang,
+    bp,
+  });
+
+  const handleNotifyPatient = async (channel: 'in-app' | 'whatsapp' | 'sms' = 'in-app') => {
+    await sendPatientInAppNotification({
+      patientName: displayName,
+      phone: patientPhone,
+      reasons,
+      level: 'red',
+      lang,
+      bp,
+      channel,
+    });
+    setPatientNotified(true);
+  };
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -90,6 +145,50 @@ export function AlertModal({
             <AppIcon name="phone" size={20} color={palette.danger} />
             <Text style={[styles.primaryBtnText, { color: palette.danger }]}>Call 108 Ambulance</Text>
           </Pressable>
+
+          <View style={styles.patientBox}>
+            <View style={styles.patientHeader}>
+              <Text style={[styles.patientTitle, { color: palette.white }]}>
+                Notify {displayName} directly
+              </Text>
+              <TextInput
+                value={patientPhone}
+                onChangeText={setPatientPhone}
+                placeholder="Phone (optional)"
+                placeholderTextColor="#6E6A66"
+                keyboardType="phone-pad"
+                style={styles.phoneInput}
+              />
+            </View>
+            <View style={styles.anmRow}>
+              <Pressable
+                onPress={() => void handleNotifyPatient('in-app')}
+                style={[styles.anmBtn, { backgroundColor: palette.white, borderColor: palette.white }]}
+              >
+                <Text style={[styles.anmText, { color: palette.danger }]}>
+                  {patientNotified ? 'Notified ✓' : 'In-App'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  void handleNotifyPatient('whatsapp');
+                  void Linking.openURL(buildPatientWhatsAppUrl(patientMsg, patientPhone));
+                }}
+                style={[styles.anmBtn, { borderColor: palette.white }]}
+              >
+                <Text style={[styles.anmText, { color: palette.white }]}>WhatsApp</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  void handleNotifyPatient('sms');
+                  void Linking.openURL(buildPatientSmsUrl(patientMsg, patientPhone));
+                }}
+                style={[styles.anmBtn, { borderColor: palette.white }]}
+              >
+                <Text style={[styles.anmText, { color: palette.white }]}>SMS</Text>
+              </Pressable>
+            </View>
+          </View>
 
           <View style={styles.anmRow}>
             <Pressable
@@ -157,4 +256,28 @@ const styles = StyleSheet.create({
   anmText: { fontSize: 13, fontWeight: '700' },
   continueBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   continueText: { fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' },
+  patientBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    padding: 10,
+    gap: 8,
+  },
+  patientHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  patientTitle: { fontSize: 13, fontWeight: '700', flex: 1 },
+  phoneInput: {
+    width: 140,
+    backgroundColor: '#FFFFFF',
+    color: '#1D1C1B',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 13,
+  },
 });

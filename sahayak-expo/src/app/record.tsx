@@ -20,6 +20,12 @@ import { Button, Card, Initials, Notice, StatusPill } from '../components/ui';
 import { all, type Person } from '../db';
 import { SYMPTOM_LABELS, VISIT_TYPES, VISIT_TYPE_LABELS, type Symptom, type VisitType } from '../rules/vocabulary';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
+import {
+  buildPatientAlertMessage,
+  buildPatientSmsUrl,
+  buildPatientWhatsAppUrl,
+  sendPatientInAppNotification,
+} from '../safety/patientNotify';
 import { speak, stopSpeaking } from '../speech/SpeechOutput';
 import { useVoiceLang } from '../store/language';
 import { useTheme } from '../theme/tokens';
@@ -333,6 +339,66 @@ export default function RecordScreen() {
                 </Text>
               ))
             )}
+            {safety.level === 'red' || safety.level === 'amber' ? (
+              <View style={styles.row}>
+                <View style={styles.flex1}>
+                  <Button
+                    variant="primary"
+                    icon="alert"
+                    onPress={() => {
+                      void sendPatientInAppNotification({
+                        patientName: extraction.patient_name || selectedPerson?.name || 'Patient',
+                        phone: selectedPerson?.phone,
+                        reasons: safety.triggers.map((tr) => tr.label[uiLang] || tr.label.en),
+                        level: safety.level === 'amber' ? 'amber' : 'red',
+                        lang: uiLang,
+                        bp:
+                          extraction.vitals.bp_systolic != null
+                            ? `${extraction.vitals.bp_systolic}/${extraction.vitals.bp_diastolic ?? '?'}`
+                            : undefined,
+                      });
+                    }}
+                  >
+                    Notify Patient
+                  </Button>
+                </View>
+                <View style={styles.flex1}>
+                  <Button
+                    variant="outline"
+                    icon="message"
+                    onPress={() => {
+                      const msg = buildPatientAlertMessage({
+                        patientName: extraction.patient_name || selectedPerson?.name || 'Patient',
+                        reasons: safety.triggers.map((tr) => tr.label[uiLang] || tr.label.en),
+                        level: safety.level === 'amber' ? 'amber' : 'red',
+                        lang: uiLang,
+                      });
+                      void Linking.openURL(buildPatientWhatsAppUrl(msg, selectedPerson?.phone));
+                    }}
+                  >
+                    Patient WA
+                  </Button>
+                </View>
+                <View style={styles.flex1}>
+                  <Button
+                    variant="outline"
+                    icon="send"
+                    onPress={() => {
+                      const msg = buildPatientAlertMessage({
+                        patientName: extraction.patient_name || selectedPerson?.name || 'Patient',
+                        reasons: safety.triggers.map((tr) => tr.label[uiLang] || tr.label.en),
+                        level: safety.level === 'amber' ? 'amber' : 'red',
+                        lang: uiLang,
+                      });
+                      void Linking.openURL(buildPatientSmsUrl(msg, selectedPerson?.phone));
+                    }}
+                  >
+                    Patient SMS
+                  </Button>
+                </View>
+              </View>
+            ) : null}
+
             {safety.level === 'red' ? (
               <>
                 <Text style={[styles.body, styles.bold, { color: palette.dangerInk }]}>

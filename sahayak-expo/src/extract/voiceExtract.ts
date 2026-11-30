@@ -22,10 +22,51 @@ const NON_NAME_WORDS = new Set([
   'hello', 'namaste', 'नमस्ते', 'haan', 'ha', 'nahi', 'nahin', 'no', 'yes', 'sahi', 'theek',
   'koi', 'कोई', 'kuch', 'कुछ', 'bahut', 'बहुत', 'tez', 'तेज', 'तेज़',
   'satva', 'सातवा', 'aathva', 'आठवा', 'paanchva', 'छठा',
+  // Common verbs, prepositions, and clinical words in unpunctuated speech
+  'hai', 'hain', 'ho', 'tha', 'thi', 'the', 'aahe', 'ahe', 'आहे', 'है', 'हैं',
+  'is', 'am', 'are', 'was', 'were', 'has', 'have', 'had', 'with', 'for', 'from',
+  'and', 'or', 'of', 'to', 'in', 'on', 'at', 'by', 'ki', 'ka', 'ke', 'ko', 'ne', 'se', 'me', 'mein', 'par',
+  'chi', 'cha', 'la', 'kku', 'ku', 'की', 'का', 'को', 'ने', 'के', 'से', 'में', 'पर', 'ची', 'ला', 'க்கு', 'கு',
+  'abdominal', 'pain', 'pet', 'dard', 'पेट', 'vomiting', 'ulti', 'उल्टी',
+  'cough', 'khansi', 'खांसी', 'blurred', 'vision', 'fits', 'convulsions',
+  'diarrhoea', 'diarrhea', 'dast', 'दस्त', 'jaundice', 'piliya', 'पीलिया',
+  'breathing', 'breath', 'delivery', 'postnatal', 'checkup', 'visit', 'old', 'age', 'umar', 'उम्र',
+  'name', 'naam', 'नाम', 'नाव', 'பெயர்', 'పేరు',
 ]);
 
 const NAME_MARKERS_RE =
   /^(.*?)\s+(?:ki|ka|ko|ne|ke|chi|la|kku|ku|की|का|को|ने|के|ची|ला|க்கு|கு)\b/i;
+
+const EXPLICIT_NAME_PREFIX_RE =
+  /(?:patient(?:'s)?\s+name|patient\s+ka\s+naam|maternity\s+name|name\s+is|naam\s+hai|naam|name|patient|मरीज़\s+का\s+नाम|मरीज\s+का\s+नाम|नाम|नाव|பெயர்|పేరు)\s*(?:is|hai|हे|आहे|:|-)?\s+(.+)/i;
+
+function isStopToken(rawToken: string): boolean {
+  const clean = rawToken.replace(/[.,'"()-]/g, '').toLowerCase();
+  if (!clean) return true;
+  if (/[0-9०-९௦-௯/:;!?@#$%^&*=+]/.test(rawToken)) return true;
+  if (NON_NAME_WORDS.has(clean)) return true;
+  if (parseSpokenNumber(clean) !== null) return true;
+  return false;
+}
+
+function takeLeadingNameWords(fragment: string, maxWords = 3): string {
+  const tokens = fragment.trim().split(/\s+/).filter(Boolean);
+  const picked: string[] = [];
+  for (const tok of tokens) {
+    if (/[.,;:!?।]/.test(tok)) {
+      const stripped = tok.replace(/[.,;:!?।]+$/g, '');
+      if (stripped && !isStopToken(stripped) && picked.length < maxWords) {
+        picked.push(stripped);
+      }
+      break;
+    }
+    if (isStopToken(tok)) break;
+    picked.push(tok);
+    if (picked.length >= maxWords) break;
+  }
+  const candidate = picked.join(' ');
+  return isPlausibleName(candidate) ? candidate : '';
+}
 
 function isPlausibleName(candidate: string): boolean {
   const trimmed = candidate.trim();
@@ -49,7 +90,14 @@ export function extractPatientName(rawText: string): string {
   const text = rawText.trim();
   if (!text) return '';
 
-  // 1. Raw words before the first comma
+  // 1. Explicit name label anywhere in the transcript ("patient name Sunita Devi ...", "naam Sunita ...")
+  const explicitMatch = text.match(EXPLICIT_NAME_PREFIX_RE);
+  if (explicitMatch) {
+    const picked = takeLeadingNameWords(explicitMatch[1], 3);
+    if (picked) return picked;
+  }
+
+  // 2. Raw words before the first comma
   const commaIdx = text.indexOf(',');
   if (commaIdx > 0) {
     const beforeComma = text.slice(0, commaIdx);
@@ -61,13 +109,22 @@ export function extractPatientName(rawText: string): string {
     }
   }
 
-  // 2. Raw words before a name marker (ki, ka, ko, ne, ची, ला, क्कु)
+  // 3. Raw words before a name marker (ki, ka, ko, ne, ची, ला, क्कु)
   const firstClause = text.split(/[।.\n]/)[0] ?? text;
   const markerMatch = firstClause.match(NAME_MARKERS_RE);
   if (markerMatch) {
     const candidate = markerMatch[1];
     if (isPlausibleName(candidate)) {
       return candidate.trim();
+    }
+  }
+
+  // 4. Unpunctuated spoken speech: leading 1-3 name words followed by clinical/age/vital content
+  const leading = takeLeadingNameWords(firstClause, 3);
+  if (leading) {
+    const remainder = firstClause.slice(leading.length).trim();
+    if (remainder.length > 0) {
+      return leading;
     }
   }
 

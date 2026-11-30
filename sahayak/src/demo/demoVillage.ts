@@ -1,79 +1,178 @@
 // ------------------------------------------------------------------
-// Demo village loader. Populates IndexedDB with a FICTIONAL village
-// in Andhra Pradesh so the app can be demonstrated immediately.
+// Demo village loader. Populates IndexedDB with a clean, fictional
+// village ("Rampur") so the app can be demonstrated immediately.
 //
-// Contents match the demo script in the video plan:
-//   - ~12 households
-//   - 3 pregnant women (one with pre-eclampsia symptoms)
-//   - 2 newborns (one flagged as day-7 danger sign)
-//   - 4 children with vaccines due
-//   - 1 overdue referral (so the planner shows a red follow-up card)
-//
-// NO real patient data is used anywhere. All names and numbers are
-// invented.
+// Re-importing clears prior `demo_*` records and replaces them
+// cleanly with zero duplicates.
 // ------------------------------------------------------------------
 
-import { put, uid, type Household, type Person, type Visit, type Referral } from '../db';
+import { all, put, remove, type Household, type Person, type Visit, type Referral, type Immunisation } from '../db';
 
-const VILLAGE = 'Rampur (demo)';
+const VILLAGE = 'Rampur (Demo)';
 
-// Fixed IDs so the demo loader can safely run twice without
-// duplicating the "danger" newborn in the plan.
-export const DEMO_HOUSEHOLD_IDS = Array.from({ length: 12 }, (_, i) => `H${i + 1}`);
+type SeedHousehold = {
+  id: string;
+  head_name: string;
+};
+
+const SEED_HOUSEHOLDS: SeedHousehold[] = [
+  { id: 'demo_H1', head_name: 'Ramesh & Lakshmi Devi' },
+  { id: 'demo_H2', head_name: 'Suresh & Sita Kumari' },
+  { id: 'demo_H3', head_name: 'Anitha Reddy' },
+  { id: 'demo_H4', head_name: 'Mahesh Kumar' },
+  { id: 'demo_H5', head_name: 'Padma & Raju Naidu' },
+  { id: 'demo_H6', head_name: 'Saroja Bai' },
+];
+
+export const DEMO_HOUSEHOLD_IDS = SEED_HOUSEHOLDS.map((h) => h.id);
 
 type SeedPerson = {
   seedId: string;
   hh: string;
   name: string;
+  sex: 'F' | 'M';
   category: 'pregnant' | 'mother' | 'newborn' | 'child' | 'other';
-  weeksPregnant?: number; // for pregnant
-  ageDays?: number; // for newborn
-  ageMonths?: number; // for child / mother
+  ageYears?: number;
+  weeksPregnant?: number;
+  ageDays?: number;
+  ageMonths?: number;
+  postpartumMonths?: number;
   birthWeightG?: number;
-  ageYears?: number; // for adults: gives a date of birth
-  phone?: string; // fictional numbers only
-  address?: string;
-  gpa?: [number, number, number]; // gravida, para, abortus
+  phone: string;
+  address: string;
+  gpa?: [number, number, number];
 };
 
 const SEED_PERSONS: SeedPerson[] = [
-  // ---------- Pregnant ----------
-  // Lakshmi has pre-eclampsia symptoms -> planner shows her first,
-  // and the demo transcript produces a RED alert on her visit.
-  { seedId: 'P_lakshmi', hh: 'H1', name: 'Lakshmi Devi', category: 'pregnant', weeksPregnant: 32, ageYears: 24,
-    phone: '9000000101', address: 'House 1-24, Ward 1, near Hanuman temple, Rampur', gpa: [2, 1, 0] },
-  { seedId: 'P_sita', hh: 'H2', name: 'Sita Kumari', category: 'pregnant', weeksPregnant: 24, ageYears: 21,
-    phone: '9000000102', address: 'House 2-07, Ward 2, school road, Rampur', gpa: [1, 0, 0] },
-  { seedId: 'P_anitha', hh: 'H3', name: 'Anitha', category: 'pregnant', weeksPregnant: 12, ageYears: 29,
-    phone: '9000000103', address: 'House 3-15, Ward 2, beside water tank, Rampur', gpa: [3, 1, 1] },
+  // ---------- Pregnant Women ----------
+  {
+    seedId: 'P_lakshmi',
+    hh: 'demo_H1',
+    name: 'Lakshmi Devi',
+    sex: 'F',
+    category: 'pregnant',
+    weeksPregnant: 32,
+    ageYears: 24,
+    phone: '9876500101',
+    address: 'House 1-24, Ward 1, Rampur',
+    gpa: [2, 1, 0],
+  },
+  {
+    seedId: 'P_sita',
+    hh: 'demo_H2',
+    name: 'Sita Kumari',
+    sex: 'F',
+    category: 'pregnant',
+    weeksPregnant: 24,
+    ageYears: 22,
+    phone: '9876500102',
+    address: 'House 2-07, Ward 2, Rampur',
+    gpa: [1, 0, 0],
+  },
+  {
+    seedId: 'P_anitha',
+    hh: 'demo_H3',
+    name: 'Anitha Reddy',
+    sex: 'F',
+    category: 'pregnant',
+    weeksPregnant: 12,
+    ageYears: 28,
+    phone: '9876500103',
+    address: 'House 3-15, Ward 2, Rampur',
+    gpa: [3, 1, 1],
+  },
 
   // ---------- Newborns ----------
-  // Baby of Lakshmi is exactly 7 days old -> HBNC day 7 due today.
-  { seedId: 'N_lakshmi', hh: 'H1', name: 'Baby of Lakshmi', category: 'newborn', ageDays: 7, birthWeightG: 2900,
-    phone: '9000000101', address: 'House 1-24, Ward 1, near Hanuman temple, Rampur' },
-  { seedId: 'N_sita', hh: 'H2', name: 'Baby of Sita', category: 'newborn', ageDays: 20, birthWeightG: 2600,
-    phone: '9000000102', address: 'House 2-07, Ward 2, school road, Rampur' },
+  {
+    seedId: 'N_lakshmi',
+    hh: 'demo_H1',
+    name: 'Aarav (Baby of Lakshmi)',
+    sex: 'M',
+    category: 'newborn',
+    ageDays: 7,
+    birthWeightG: 2900,
+    phone: '9876500101',
+    address: 'House 1-24, Ward 1, Rampur',
+  },
+  {
+    seedId: 'N_sita',
+    hh: 'demo_H2',
+    name: 'Diya (Baby of Sita)',
+    sex: 'F',
+    category: 'newborn',
+    ageDays: 20,
+    birthWeightG: 2650,
+    phone: '9876500102',
+    address: 'House 2-07, Ward 2, Rampur',
+  },
 
   // ---------- Children ----------
-  { seedId: 'C_ravi', hh: 'H4', name: 'Ravi', category: 'child', ageMonths: 9,
-    phone: '9000000104', address: 'House 4-03, Ward 3, market street, Rampur' },
-  { seedId: 'C_priya', hh: 'H4', name: 'Priya', category: 'child', ageMonths: 18,
-    phone: '9000000104', address: 'House 4-03, Ward 3, market street, Rampur' },
-  { seedId: 'C_kiran', hh: 'H5', name: 'Kiran', category: 'child', ageMonths: 30,
-    phone: '9000000105', address: 'House 5-11, Ward 3, panchayat office lane, Rampur' },
-  { seedId: 'C_manoj', hh: 'H5', name: 'Manoj', category: 'child', ageMonths: 48,
-    phone: '9000000105', address: 'House 5-11, Ward 3, panchayat office lane, Rampur' },
+  {
+    seedId: 'C_ravi',
+    hh: 'demo_H4',
+    name: 'Ravi Kumar',
+    sex: 'M',
+    category: 'child',
+    ageMonths: 9,
+    phone: '9876500104',
+    address: 'House 4-03, Ward 3, Rampur',
+  },
+  {
+    seedId: 'C_priya',
+    hh: 'demo_H4',
+    name: 'Priya Sharma',
+    sex: 'F',
+    category: 'child',
+    ageMonths: 18,
+    phone: '9876500104',
+    address: 'House 4-03, Ward 3, Rampur',
+  },
+  {
+    seedId: 'C_kiran',
+    hh: 'demo_H5',
+    name: 'Kiran Verma',
+    sex: 'M',
+    category: 'child',
+    ageMonths: 30,
+    phone: '9876500105',
+    address: 'House 5-11, Ward 3, Rampur',
+  },
 
-  // ---------- Postnatal mother + other adults ----------
-  { seedId: 'M_padma', hh: 'H6', name: 'Padma', category: 'mother', ageMonths: 3, ageYears: 26,
-    phone: '9000000106', address: 'House 6-02, Ward 4, canal road, Rampur', gpa: [2, 2, 0] },
-  { seedId: 'O_raju', hh: 'H6', name: 'Raju', category: 'other', ageYears: 40,
-    phone: '9000000107', address: 'House 6-02, Ward 4, canal road, Rampur' },
-  { seedId: 'O_saroja', hh: 'H7', name: 'Saroja', category: 'other', ageYears: 60,
-    phone: '9000000108', address: 'House 7-19, Ward 4, near ration shop, Rampur' },
+  // ---------- Postnatal Mother & Adults ----------
+  {
+    seedId: 'M_padma',
+    hh: 'demo_H5',
+    name: 'Padma Rao',
+    sex: 'F',
+    category: 'mother',
+    ageYears: 26,
+    postpartumMonths: 3,
+    phone: '9876500105',
+    address: 'House 5-11, Ward 3, Rampur',
+    gpa: [2, 2, 0],
+  },
+  {
+    seedId: 'O_raju',
+    hh: 'demo_H5',
+    name: 'Raju Naidu',
+    sex: 'M',
+    category: 'other',
+    ageYears: 38,
+    phone: '9876500106',
+    address: 'House 5-11, Ward 3, Rampur',
+  },
+  {
+    seedId: 'O_saroja',
+    hh: 'demo_H6',
+    name: 'Saroja Bai',
+    sex: 'F',
+    category: 'other',
+    ageYears: 58,
+    phone: '9876500107',
+    address: 'House 6-19, Ward 4, Rampur',
+  },
 ];
 
-// Convert "weeks ago" / "days ago" / "months ago" to ISO yyyy-mm-dd.
 function isoOffset({ days = 0, weeks = 0, months = 0 }: { days?: number; weeks?: number; months?: number }) {
   const d = new Date();
   d.setDate(d.getDate() - (days + weeks * 7 + months * 30));
@@ -81,18 +180,16 @@ function isoOffset({ days = 0, weeks = 0, months = 0 }: { days?: number; weeks?:
 }
 
 function buildPerson(seed: SeedPerson): Person {
-  const id = `demo_${seed.seedId}`;
   const base: Person = {
-    id,
+    id: `demo_${seed.seedId}`,
     household_id: seed.hh,
     name: seed.name,
-    sex: ['Raju', 'Ravi', 'Kiran', 'Manoj'].includes(seed.name) ? 'M' : 'F',
+    sex: seed.sex,
     category: seed.category,
     phone: seed.phone,
     address: seed.address,
   };
 
-  // Adults: date of birth from age in years (fictional).
   if (seed.ageYears != null) {
     const d = new Date();
     d.setFullYear(d.getFullYear() - seed.ageYears);
@@ -100,7 +197,6 @@ function buildPerson(seed: SeedPerson): Person {
     base.dob = d.toISOString().slice(0, 10);
   }
 
-  // Obstetric history G P A for pregnant women and mothers.
   if (seed.gpa) {
     [base.gravida, base.para, base.abortus] = seed.gpa;
   }
@@ -120,9 +216,8 @@ function buildPerson(seed: SeedPerson): Person {
     base.birth_weight_g = seed.birthWeightG;
   }
 
-  if (seed.category === 'mother' && seed.ageMonths != null) {
-    // Padma delivered ~3 months ago; she is a postnatal mother.
-    base.delivery_date = isoOffset({ months: seed.ageMonths });
+  if (seed.category === 'mother' && seed.postpartumMonths != null) {
+    base.delivery_date = isoOffset({ months: seed.postpartumMonths });
   }
 
   if (seed.category === 'child' && seed.ageMonths != null) {
@@ -132,13 +227,27 @@ function buildPerson(seed: SeedPerson): Person {
   return base;
 }
 
+async function clearPreviousDemoRecords(): Promise<void> {
+  const stores = ['households', 'persons', 'visits', 'referrals', 'immunisations'] as const;
+  for (const store of stores) {
+    const rows = await all<{ id: string }>(store);
+    for (const row of rows) {
+      if (row.id.startsWith('demo_') || /^H\d+$/.test(row.id)) {
+        await remove(store, row.id);
+      }
+    }
+  }
+}
+
 export async function loadDemoVillage(): Promise<void> {
+  await clearPreviousDemoRecords();
+
   // 1) Households
-  for (let i = 0; i < DEMO_HOUSEHOLD_IDS.length; i++) {
+  for (const h of SEED_HOUSEHOLDS) {
     const hh: Household = {
-      id: DEMO_HOUSEHOLD_IDS[i],
+      id: h.id,
       village: VILLAGE,
-      head_name: `Head ${i + 1}`,
+      head_name: h.head_name,
       created_at: Date.now(),
     };
     await put('households', hh);
@@ -148,15 +257,14 @@ export async function loadDemoVillage(): Promise<void> {
   const persons: Person[] = SEED_PERSONS.map(buildPerson);
   for (const p of persons) await put('persons', p);
 
-  // 3) One historical visit for Lakshmi so the "danger sign caught"
-  //    stat on the home screen isn't zero on first load.
+  // 3) One historical visit for Lakshmi Devi
   const lakshmi = persons.find((p) => p.id === 'demo_P_lakshmi')!;
   const historical: Visit = {
-    id: `demo_visit_${uid()}`,
+    id: 'demo_visit_lakshmi_1',
     person_id: lakshmi.id,
     type: 'anc',
     date: isoOffset({ days: 5 }),
-    transcript: 'ముఖం కొద్దిగా వాచింది, బీపీ 138/86.',
+    transcript: 'Lakshmi Devi, 30 weeks pregnant, mild facial swelling, BP 138/86.',
     extraction: {
       visit_type: 'anc',
       patient_name: 'Lakshmi Devi',
@@ -165,8 +273,8 @@ export async function loadDemoVillage(): Promise<void> {
       vitals: { bp_systolic: 138, bp_diastolic: 86 },
       symptoms: ['swelling_face_hands'],
       other_symptoms: [],
-      medicines_given: [],
-      next_visit: '',
+      medicines_given: ['iron tablets'],
+      next_visit: 'in 2 days',
       observations: {},
       services: {},
       missing_checks: [],
@@ -197,40 +305,40 @@ export async function loadDemoVillage(): Promise<void> {
   };
   await put('visits', historical);
 
-  // 4) One overdue referral so the planner shows a red follow-up card.
+  // 4) One pending referral for Sita Kumari
   const sita = persons.find((p) => p.id === 'demo_P_sita')!;
   const overdueRef: Referral = {
-    id: `demo_ref_${uid()}`,
+    id: 'demo_ref_sita_1',
     person_id: sita.id,
     visit_id: historical.id,
     facility: 'PHC Rampur',
-    reason: 'Referred for high BP 3 days ago, not yet confirmed at facility.',
+    reason: 'High BP (144/92) follow-up — confirm PHC visit.',
     status: 'Pending',
     history: [{ at: Date.now() - 3 * 86400000, status: 'Pending' }],
   };
   await put('referrals', overdueRef);
 
-  // 5) Immunisation records so the planner has something to compare
-  //    against UIP schedule (no given_date => due).
+  // 5) Immunisation schedule records
   const ravi = persons.find((p) => p.id === 'demo_C_ravi')!;
   const priya = persons.find((p) => p.id === 'demo_C_priya')!;
 
-  await put('immunisations', {
-    id: `demo_imm_${uid()}`,
+  const imm1: Immunisation = {
+    id: 'demo_imm_ravi_1',
     person_id: ravi.id,
     vaccine: 'Measles-1 + PCV-Booster + Vit-A(1)',
-    due_date: isoOffset({ days: -2 }), // overdue by 2 days
-  });
-  await put('immunisations', {
-    id: `demo_imm_${uid()}`,
+    due_date: isoOffset({ days: -2 }),
+  };
+  const imm2: Immunisation = {
+    id: 'demo_imm_priya_1',
     person_id: priya.id,
     vaccine: 'DPT-Booster-1 + Measles-2 + Vit-A(2)',
-    due_date: isoOffset({ days: 5 }), // upcoming
-  });
+    due_date: isoOffset({ days: 5 }),
+  };
+  await put('immunisations', imm1);
+  await put('immunisations', imm2);
 }
 
-// Optional: quick check used by the Settings screen.
 export async function isDemoLoaded(): Promise<boolean> {
-  const persons = await import('../db').then((m) => m.all<Person>('persons'));
+  const persons = await all<Person>('persons');
   return persons.some((p) => p.id.startsWith('demo_'));
 }

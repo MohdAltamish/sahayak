@@ -90,9 +90,7 @@ export function parseCorrection(text: string, lang: VoiceLang = 'hi'): Correctio
 
   // Names are never changed by a correction unless the user says a name marker
   if (EXPLICIT_NAME_MARKER_RE.test(remainder)) {
-    const markerName = extractPatientName(remainder);
-    const naamMatch = remainder.match(/(?:naam|name|नाम)\s+([^\d,.;।]{2,40})/i);
-    const explicitName = naamMatch ? naamMatch[1].trim() : markerName;
+    const explicitName = extractPatientName(remainder);
     if (explicitName) {
       patch.patient_name = explicitName;
     }

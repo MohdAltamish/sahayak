@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, usePathname } from 'expo-router';
 import { all, subscribeDb, type Person, type Referral } from '../db';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
+import { sendPatientInAppNotification } from '../safety/patientNotify';
 import { listTodayVoiceVisits, type VoiceVisit } from '../store/voiceVisits';
 import { useTheme } from '../theme/tokens';
 import { AppIcon } from './AppIcon';
@@ -11,6 +12,7 @@ import { AppIcon } from './AppIcon';
 type UrgentItem = {
   id: string;
   patientName: string;
+  phone?: string;
   reason: string;
   bp?: string;
 };
@@ -24,6 +26,7 @@ export function InAppAlertBanner() {
   const pathname = usePathname();
   const [urgent, setUrgent] = useState<UrgentItem[]>([]);
   const [ackedIds, setAckedIds] = useState<Set<string>>(() => cachedAckedIds);
+  const [notifiedId, setNotifiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!loadedAcked) {
@@ -48,6 +51,10 @@ export function InAppAlertBanner() {
       listTodayVoiceVisits(),
     ]);
     const nameMap = new Map(persons.map((p) => [p.id, p.name]));
+    const phoneById = new Map(persons.map((p) => [p.id, p.phone?.trim()]));
+    const phoneByName = new Map(
+      persons.map((p) => [p.name.trim().toLowerCase(), p.phone?.trim()]),
+    );
     const items: UrgentItem[] = [];
     const seen = new Set<string>();
 
@@ -58,6 +65,7 @@ export function InAppAlertBanner() {
       items.push({
         id: `vv_${v.id}`,
         patientName: v.patient_name || 'Patient',
+        phone: phoneByName.get(key),
         reason: v.danger_reason || v.symptoms.join(', ') || 'Danger sign flagged',
         bp: v.readings.bp || undefined,
       });
@@ -70,6 +78,7 @@ export function InAppAlertBanner() {
       items.push({
         id: `ref_${r.id}`,
         patientName: pName,
+        phone: phoneById.get(r.person_id) || phoneByName.get(pName.trim().toLowerCase()),
         reason: r.reason || 'Pending PHC referral',
       });
     }
@@ -131,10 +140,26 @@ export function InAppAlertBanner() {
 
       <View style={styles.actions}>
         <Pressable
-          onPress={() => void Linking.openURL(buildAnmWhatsAppUrl(slip))}
+          onPress={() => {
+            void sendPatientInAppNotification({
+              patientName: top.patientName,
+              phone: top.phone,
+              reasons: [top.reason],
+              level: 'red',
+              bp: top.bp,
+            }).then(() => setNotifiedId(top.id));
+          }}
           style={[styles.primaryChip, { backgroundColor: palette.white }]}
         >
-          <Text style={[styles.primaryText, { color: palette.danger }]}>Alert ANM</Text>
+          <Text style={[styles.primaryText, { color: palette.danger }]}>
+            {notifiedId === top.id ? 'Notified ✓' : 'Notify Patient'}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => void Linking.openURL(buildAnmWhatsAppUrl(slip))}
+          style={[styles.outlineChip, { borderColor: 'rgba(255,255,255,0.65)' }]}
+        >
+          <Text style={[styles.outlineText, { color: palette.white }]}>Alert ANM</Text>
         </Pressable>
         <Pressable
           onPress={() => void Linking.openURL(buildAnmSmsUrl(slip))}
