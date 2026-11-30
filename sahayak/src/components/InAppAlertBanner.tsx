@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { all, type Person, type Referral } from '../db';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
+import { sendPatientInAppNotification } from '../safety/patientNotify';
 import { listTodayVoiceVisits, type VoiceVisit } from '../store/voiceVisits';
 import Icon from './Icon';
 
 type UrgentItem = {
   id: string;
   patientName: string;
+  phone?: string;
   reason: string;
   bp?: string;
 };
@@ -16,7 +18,7 @@ const STORAGE_KEY = 'sahayak_acked_alert_ids';
 
 function loadAckedIds(): Set<string> {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return new Set();
     const arr = JSON.parse(raw);
     return Array.isArray(arr) ? new Set(arr.map(String)) : new Set();
@@ -27,7 +29,7 @@ function loadAckedIds(): Set<string> {
 
 function saveAckedIds(ids: Set<string>) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
   } catch {
     // Ignore storage errors in private mode
   }
@@ -45,6 +47,7 @@ export default function InAppAlertBanner() {
   const location = useLocation();
   const [urgent, setUrgent] = useState<UrgentItem[]>([]);
   const [ackedIds, setAckedIds] = useState<Set<string>>(() => loadAckedIds());
+  const [notifiedId, setNotifiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [referrals, persons, voiceVisits] = await Promise.all([
@@ -53,6 +56,10 @@ export default function InAppAlertBanner() {
       listTodayVoiceVisits(),
     ]);
     const nameMap = new Map(persons.map((p) => [p.id, p.name]));
+    const phoneById = new Map(persons.map((p) => [p.id, p.phone?.trim()]));
+    const phoneByName = new Map(
+      persons.map((p) => [p.name.trim().toLowerCase(), p.phone?.trim()]),
+    );
     const items: UrgentItem[] = [];
     const seen = new Set<string>();
 
@@ -63,6 +70,7 @@ export default function InAppAlertBanner() {
       items.push({
         id: `vv_${v.id}`,
         patientName: v.patient_name || 'Patient',
+        phone: phoneByName.get(key),
         reason: v.danger_reason || v.symptoms.join(', ') || 'Danger sign flagged',
         bp: v.readings.bp || undefined,
       });
@@ -75,6 +83,7 @@ export default function InAppAlertBanner() {
       items.push({
         id: `ref_${r.id}`,
         patientName: pName,
+        phone: phoneById.get(r.person_id) || phoneByName.get(pName.trim().toLowerCase()),
         reason: r.reason || 'Pending PHC referral',
       });
     }
@@ -133,6 +142,21 @@ export default function InAppAlertBanner() {
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            void sendPatientInAppNotification({
+              patientName: top.patientName,
+              phone: top.phone,
+              reasons: [top.reason],
+              level: 'red',
+              bp: top.bp,
+            }).then(() => setNotifiedId(top.id));
+          }}
+          className="px-2.5 py-1.5 rounded bg-white text-[#1D1C1B] text-[12px] font-bold hover:opacity-90 transition-opacity"
+        >
+          {notifiedId === top.id ? 'Patient Notified ✓' : 'Notify Patient'}
+        </button>
         <a
           href={buildAnmWhatsAppUrl(slip)}
           target="_blank"

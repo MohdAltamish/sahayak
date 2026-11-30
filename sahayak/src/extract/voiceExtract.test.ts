@@ -101,4 +101,32 @@ describe('voiceExtract', () => {
     expect(taDemo.other_symptoms).toContain('headache for 2 days');
     expect(taDemo.medicines_given).toContain('iron tablets');
   });
+
+  it('extracts patient name from unpunctuated speech and explicit name phrases', () => {
+    const unpunctuated = voiceExtract(
+      'Sunita Devi 4 months pregnant BP 150 by 80 fever abdominal pain',
+      'en',
+    );
+    expect(unpunctuated.patient_name).toBe('Sunita Devi');
+    expect(unpunctuated.age_or_pregnancy_month).toBe('4 months pregnant');
+    expect(unpunctuated.vitals.bp_systolic).toBe(150);
+
+    const labeledEn = voiceExtract(
+      '4 months pregnant BP 150 by 80 patient name Kavita Patil fever',
+      'en',
+    );
+    expect(labeledEn.patient_name).toBe('Kavita Patil');
+
+    const labeledHi = voiceExtract(
+      'मरीज का नाम सुनीता देवी 4 महीने गर्भवती BP 140 by 90',
+      'hi',
+    );
+    expect(labeledHi.patient_name).toBe('सुनीता देवी');
+
+    const noName = voiceExtract(
+      '4 months pregnant BP 150 by 80 fever abdominal pain',
+      'en',
+    );
+    expect(noName.patient_name).toBe('');
+  });
 });

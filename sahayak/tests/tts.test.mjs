@@ -48,12 +48,22 @@ describe('POST /api/tts', () => {
     });
   }
 
-  it('returns a clear 503 when no server key is configured', async () => {
+  it('uses keyless fallback MP3 when no Gemini key is configured', async () => {
+    const mp3 = Buffer.from([0x49, 0x44, 0x33, 0x03]);
+    let seenUrl = '';
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('translate.google.com/translate_tts')) {
+        seenUrl = String(url);
+        return new Response(mp3, { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+      }
+      return realFetch(url, init);
+    };
+
     const res = await post({ text: 'नमस्कार', lang: 'mr' });
-    expect(res.status).toBe(503);
-    const data = await res.json();
-    expect(data.ok).toBe(false);
-    expect(data.error).toMatch(/not configured/i);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('audio/mpeg');
+    expect(seenUrl).toContain('tl=mr');
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(mp3);
   });
 
   it('returns WAV audio and asks Gemini for the selected language text', async () => {
@@ -140,6 +150,9 @@ describe('POST /api/tts', () => {
     globalThis.fetch = async (url) => {
       if (String(url).includes('generativelanguage.googleapis.com')) {
         return new Response('quota exceeded', { status: 429 });
+      }
+      if (String(url).includes('translate.google.com/translate_tts')) {
+        return new Response('unavailable', { status: 503 });
       }
       return realFetch(url);
     };

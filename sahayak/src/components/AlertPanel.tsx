@@ -14,11 +14,19 @@
 // distinguish red from green.
 // ------------------------------------------------------------------
 
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Result } from '../rules/engine';
 import { levelColour, levelTitle } from '../rules/engine';
 import type { Lang } from '../rules/dangerSigns';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
+import {
+  buildPatientAlertMessage,
+  buildPatientSmsUrl,
+  buildPatientWhatsAppUrl,
+  findPatientPhone,
+  sendPatientInAppNotification,
+} from '../safety/patientNotify';
 
 type Props = {
   result: Result;
@@ -43,11 +51,32 @@ export default function AlertPanel({
   ambulancePhone = '108',
 }: Props) {
   const { t } = useTranslation();
+  const [patientPhone, setPatientPhone] = useState<string | undefined>(undefined);
+  const [patientNotified, setPatientNotified] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void findPatientPhone(patientName).then((p) => {
+      if (active) setPatientPhone(p);
+    });
+    return () => {
+      active = false;
+    };
+  }, [patientName]);
+
   const colours = levelColour(result.level);
   const title = levelTitle(result.level, lang);
+  const reasons = result.triggers.map((tr) => tr.label[lang] || tr.label.en);
   const anmSlip = buildAnmAlertSlip({
     patientName,
-    reasons: result.triggers.map((tr) => tr.label[lang] || tr.label.en),
+    reasons,
+    bp,
+  });
+  const patientMsg = buildPatientAlertMessage({
+    patientName,
+    reasons,
+    level: result.level === 'amber' ? 'amber' : 'red',
+    lang,
     bp,
   });
 
@@ -93,6 +122,42 @@ export default function AlertPanel({
             </li>
           ))}
         </ul>
+      )}
+
+      {/* Patient notification — for RED (danger) and AMBER (warning) */}
+      {(result.level === 'red' || result.level === 'amber') && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void sendPatientInAppNotification({
+                patientName,
+                phone: patientPhone,
+                reasons,
+                level: result.level === 'amber' ? 'amber' : 'red',
+                lang,
+                bp,
+              }).then(() => setPatientNotified(true));
+            }}
+            className="px-4 py-3 rounded-xl bg-ink text-white font-semibold active:scale-95 transition-transform inline-flex items-center gap-2"
+          >
+            {patientNotified ? 'Patient Notified ✓' : 'Notify Patient (In-App)'}
+          </button>
+          <a
+            href={buildPatientWhatsAppUrl(patientMsg, patientPhone)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-3 rounded-xl border-2 border-ink text-ink font-semibold active:scale-95 transition-transform inline-flex items-center gap-2"
+          >
+            Notify Patient (WhatsApp)
+          </a>
+          <a
+            href={buildPatientSmsUrl(patientMsg, patientPhone)}
+            className="px-4 py-3 rounded-xl border-2 border-ink text-ink font-semibold active:scale-95 transition-transform inline-flex items-center gap-2"
+          >
+            Notify Patient (SMS)
+          </a>
+        </div>
       )}
 
       {/* Action buttons — only for RED */}

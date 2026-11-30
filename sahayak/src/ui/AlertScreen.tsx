@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { put, uid, type Referral } from '../db';
 import type { Result } from '../rules/engine';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../safety/anmAlert';
+import {
+  buildPatientAlertMessage,
+  buildPatientSmsUrl,
+  buildPatientWhatsAppUrl,
+  findPatientPhone,
+  sendPatientInAppNotification,
+} from '../safety/patientNotify';
 import { toUiLang, type VoiceLang } from '../voice/langs';
 import { SPOKEN_LINES } from '../voice/lines';
 import { notifyInAppAlertChanged } from '../components/InAppAlertBanner';
@@ -29,20 +36,52 @@ export function AlertScreen({
 }: Props) {
   const uiLang = toUiLang(lang);
   const [referralSaved, setReferralSaved] = useState(false);
+  const [patientPhone, setPatientPhone] = useState('');
+  const [patientNotified, setPatientNotified] = useState(false);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void findPatientPhone(patientName).then((phone) => {
+      if (active && phone) setPatientPhone(phone);
+    });
+    return () => {
+      active = false;
+    };
+  }, [patientName]);
+
   const redTriggers = result.triggers.filter((t) => t.level === 'red');
   const displayName = patientName.trim() || 'patient';
   const spokenWarning = SPOKEN_LINES[lang].danger;
+  const triggerLabels = redTriggers.map((t) => t.label[uiLang] || t.label.en);
   const anmSlip = buildAnmAlertSlip({
     patientName: displayName,
-    reasons: redTriggers.map((t) => t.label[uiLang] || t.label.en),
+    reasons: triggerLabels,
     symptomsSummary,
   });
+  const patientAlertText = buildPatientAlertMessage({
+    patientName: displayName,
+    reasons: triggerLabels,
+    level: 'red',
+    lang,
+  });
+
+  const handleNotifyPatient = async () => {
+    await sendPatientInAppNotification({
+      patientName: displayName,
+      phone: patientPhone,
+      reasons: triggerLabels,
+      level: 'red',
+      lang,
+      channel: 'in-app',
+    });
+    setPatientNotified(true);
+    notifyInAppAlertChanged();
+  };
 
   const handleCreateReferral = async () => {
     if (referralSaved) return;
@@ -152,6 +191,47 @@ export function AlertScreen({
         >
           {referralSaved ? 'In-app ANM alert & referral saved' : 'Send in-app ANM alert & referral'}
         </Button>
+
+        <div className="rounded-md border border-white/40 bg-white/10 p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-white">
+              Notify {displayName} directly
+            </span>
+            <input
+              type="tel"
+              value={patientPhone}
+              onChange={(e) => setPatientPhone(e.target.value)}
+              placeholder="Patient phone (optional)"
+              aria-label="Patient phone number"
+              className="w-44 rounded px-2.5 py-1 text-[13px] bg-white text-[#1D1C1B] placeholder:text-[#484645]"
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => void handleNotifyPatient()}
+              className="min-h-[44px] rounded-md bg-white text-[#1D1C1B] px-2 text-[13px] font-bold hover:opacity-90 transition-opacity"
+            >
+              {patientNotified ? 'Notified ✓' : 'In-App Alert'}
+            </button>
+            <a
+              href={buildPatientWhatsAppUrl(patientAlertText, patientPhone)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => void handleNotifyPatient()}
+              className="min-h-[44px] rounded-md border border-white text-white px-2 inline-flex items-center justify-center text-[13px] font-semibold hover:bg-white/10"
+            >
+              WhatsApp
+            </a>
+            <a
+              href={buildPatientSmsUrl(patientAlertText, patientPhone)}
+              onClick={() => void handleNotifyPatient()}
+              className="min-h-[44px] rounded-md border border-white text-white px-2 inline-flex items-center justify-center text-[13px] font-semibold hover:bg-white/10"
+            >
+              SMS
+            </a>
+          </div>
+        </div>
 
         <p className="text-[13px] leading-[18px] text-white/90 text-center pt-1">
           I flag danger signs. I do not give treatment advice.
