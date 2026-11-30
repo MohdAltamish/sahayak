@@ -40,6 +40,7 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
+          tabBarHideOnKeyboard: true,
           tabBarActiveTintColor: palette.ink,
           tabBarInactiveTintColor: palette.muted,
           tabBarStyle: {
@@ -112,7 +113,7 @@ export default function TabsLayout() {
           </Pressable>
         ) : null}
 
-        {!isSpeak ? (
+        {!isSpeak && !isAssist ? (
           <Pressable
             onPress={() => router.push('/(tabs)')}
             accessibilityLabel="Quick Voice Record"

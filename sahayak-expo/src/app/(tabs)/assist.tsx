@@ -45,6 +45,9 @@ export default function AssistScreen() {
   ]);
   const [query, setQuery] = useState('');
   const [sending, setSending] = useState(false);
+  const chatRecorder = useVoiceRecorder();
+  const [chatVoiceBusy, setChatVoiceBusy] = useState(false);
+  const [chatVoiceNote, setChatVoiceNote] = useState<string | null>(null);
 
   // Live Voice state
   const [liveTurns, setLiveTurns] = useState<ChatMessage[]>([]);
@@ -151,6 +154,51 @@ export default function AssistScreen() {
     }
   };
 
+  const toggleChatVoice = async () => {
+    setChatVoiceNote(null);
+    if (chatRecorder.recording) {
+      setChatVoiceBusy(true);
+      try {
+        const stopped = await chatRecorder.stop();
+        if (!stopped.ok) {
+          setChatVoiceNote(stopped.error);
+          return;
+        }
+        if (stopped.kind === 'text') {
+          setQuery((prev) => appendTranscript(prev, stopped.text));
+          return;
+        }
+        const res = await transcribeAudioClip({
+          audioBase64: stopped.clip.base64,
+          mime: stopped.clip.mime,
+          language: voiceLang,
+        });
+        if (res.ok && res.text?.trim()) {
+          setQuery((prev) => appendTranscript(prev, res.text!));
+        } else {
+          setChatVoiceNote(res.error || 'Could not transcribe voice. Type your question.');
+        }
+      } finally {
+        setChatVoiceBusy(false);
+      }
+      return;
+    }
+    stopSpeaking();
+    const started = await chatRecorder.start({
+      lang: voiceLang,
+      onAutoFinish: (result) => {
+        if (result.ok && result.kind === 'text') {
+          setQuery((prev) => appendTranscript(prev, result.text));
+        } else if (!result.ok) {
+          setChatVoiceNote(result.error);
+        }
+      },
+    });
+    if (!started.ok) {
+      setChatVoiceNote(started.error ?? 'Microphone unavailable. Type your question.');
+    }
+  };
+
   const toggleLiveVoice = async () => {
     setLiveNote(null);
     if (liveRecorder.recording) {
@@ -243,7 +291,8 @@ export default function AssistScreen() {
       <AppHeader title="Sahayak" />
       <KeyboardAvoidingView
         style={styles.flex1}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
         <View style={styles.headerBlock}>
           <Text style={[styles.title, { color: palette.ink }]}>Sahayak Assist</Text>
@@ -388,16 +437,46 @@ export default function AssistScreen() {
               }
             />
 
+            {chatVoiceNote ? (
+              <View style={styles.chatNoteWrap}>
+                <Notice tone="warn" icon="alert">{chatVoiceNote}</Notice>
+              </View>
+            ) : null}
+
             <View
               style={[
                 styles.composer,
                 { backgroundColor: palette.alabaster, borderTopColor: palette.hairline },
               ]}
             >
+              <Pressable
+                onPress={() => void toggleChatVoice()}
+                disabled={chatVoiceBusy}
+                accessibilityLabel={chatRecorder.recording ? 'Stop voice input' : 'Speak question'}
+                style={[
+                  styles.voiceBtn,
+                  {
+                    backgroundColor: chatRecorder.recording ? palette.danger : palette.container,
+                    borderColor: palette.hairline,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name={chatRecorder.recording ? 'stop' : 'mic'}
+                  size={18}
+                  color={chatRecorder.recording ? palette.white : palette.ink}
+                />
+              </Pressable>
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder={strings.placeholder}
+                placeholder={
+                  chatRecorder.recording
+                    ? 'Listening… tap stop when done'
+                    : chatVoiceBusy
+                      ? 'Transcribing…'
+                      : strings.placeholder
+                }
                 placeholderTextColor={palette.outline}
                 style={[
                   styles.composerInput,
@@ -659,6 +738,7 @@ const styles = StyleSheet.create({
   starterWrap: { gap: 8, marginTop: 8 },
   starterChip: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
   starterText: { fontSize: 13, fontWeight: '600' },
+  chatNoteWrap: { paddingHorizontal: 14, paddingBottom: 6 },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -666,6 +746,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderTopWidth: 1,
+  },
+  voiceBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   composerInput: {
     flex: 1,

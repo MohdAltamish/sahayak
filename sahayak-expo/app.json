@@ -16,6 +16,7 @@
     },
     "android": {
       "package": "org.sahayak.asha",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FDFBF7",
         "foregroundImage": "./assets/android-icon-foreground.png"
