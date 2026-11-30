@@ -17,7 +17,6 @@ import { AppIcon } from '../../components/AppIcon';
 import { AlertModal } from '../../components/AlertModal';
 import { Button, Card, Notice, StatusPill } from '../../components/ui';
 import { all, subscribeDb, type Person } from '../../db';
-import { DEMO_TRANSCRIPTS } from '../../demo/demoTranscripts';
 import { SYMPTOM_LABELS, VISIT_TYPES, type Symptom, type VisitType } from '../../rules/vocabulary';
 import { buildAnmAlertSlip, buildAnmSmsUrl, buildAnmWhatsAppUrl } from '../../safety/anmAlert';
 import { speak, stopSpeaking } from '../../speech/SpeechOutput';
@@ -28,6 +27,25 @@ import { useVoiceLang } from '../../store/language';
 import { useSyncState } from '../../store/syncQueue';
 import { useTheme } from '../../theme/tokens';
 import { ALL_VOICE_LANGS, toUiLang } from '../../voice/langs';
+
+const QUICK_SAMPLE_CHIPS: { label: string; text: string }[] = [
+  {
+    label: 'Sunita Devi...',
+    text: 'Sunita Devi, aath mahine ki pregnant, BP 150 by 100, do din se sar dard, iron ki goli di.',
+  },
+  {
+    label: 'Marathi',
+    text: 'Kavita Patil, सातवा महिना गरोदर, BP 110 by 70, वजन 54 किलो, iron tablet दिली.',
+  },
+  {
+    label: 'Tamil',
+    text: 'Meena, எட்டு மாதம் கர்ப்பிணி, BP 130 by 85, இரண்டு நாளாக தலைவலி, iron tablet.',
+  },
+  {
+    label: 'Mumble',
+    text: 'hmm uh',
+  },
+];
 import { assessExtraction, reviewTranscript, saveReviewedVisit, type ReviewData } from '../../visits/review';
 
 const VISIT_LABEL: Record<VisitType, string> = {
@@ -88,11 +106,6 @@ export default function SpeakScreen() {
     auth.status === 'signed_in' && auth.user
       ? auth.user.displayName.split(/\s+/)[0]
       : 'ASHA';
-
-  const quickSamples = useMemo(
-    () => DEMO_TRANSCRIPTS.slice(0, 5),
-    [],
-  );
 
   const toggleRecording = async () => {
     setBanner(null);
@@ -314,6 +327,23 @@ export default function SpeakScreen() {
               </Button>
             ) : null}
           </View>
+          <View style={styles.chipWrap}>
+            {QUICK_SAMPLE_CHIPS.map((chip) => (
+              <Pressable
+                key={chip.label}
+                onPress={() => {
+                  setTranscript(chip.text);
+                  void runReview(chip.text);
+                }}
+                style={[
+                  styles.chip,
+                  { backgroundColor: palette.container, borderColor: palette.hairline },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: palette.ink }]}>{chip.label}</Text>
+              </Pressable>
+            ))}
+          </View>
         </Card>
 
         {/* Review & Confirm Card */}
@@ -485,27 +515,6 @@ export default function SpeakScreen() {
             </View>
           </Card>
         ) : null}
-
-        {/* Demo transcripts */}
-        <View style={styles.sampleSection}>
-          <Text style={[styles.sectionLabel, { color: palette.ink }]}>
-            Try demo transcripts (offline)
-          </Text>
-          {quickSamples.map((d) => (
-            <Card
-              key={d.label}
-              onPress={() => {
-                setTranscript(d.text);
-                void runReview(d.text, d.visit_type);
-              }}
-            >
-              <Text style={[styles.sampleTitle, { color: palette.ink }]}>{d.label}</Text>
-              <Text style={[styles.sampleBody, { color: palette.muted }]} numberOfLines={2}>
-                {d.text}
-              </Text>
-            </Card>
-          ))}
-        </View>
       </ScrollView>
       <AlertModal
         visible={redAlertState !== null}
@@ -601,7 +610,4 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 12, fontWeight: '600' },
   metaLine: { fontSize: 13, fontWeight: '600', marginTop: 2 },
-  sampleSection: { gap: 10 },
-  sampleTitle: { fontSize: 14, fontWeight: '700', marginBottom: 4 },
-  sampleBody: { fontSize: 13, lineHeight: 18 },
 });

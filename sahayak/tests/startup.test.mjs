@@ -88,7 +88,7 @@ describe('server startup in keyless mode', () => {
     const healthRes = await fetch(`http://127.0.0.1:${childPort}/api/health`);
     expect(healthRes.status).toBe(200);
     const health = await healthRes.json();
-    expect(health).toEqual({ llm: false, stt: false, tts: false });
+    expect(health).toEqual({ llm: false, stt: false, tts: true });
 
     const authCfgRes = await fetch(`http://127.0.0.1:${childPort}/api/auth-config`);
     expect(authCfgRes.status).toBe(200);
